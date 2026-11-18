@@ -9,8 +9,7 @@
                 <DropShadowEffect BlurRadius="24" Opacity="0.15" ShadowDepth="4" Color="Black" />
             </Border.Effect>
             <StackPanel>
-                <!--  Red hero header  -->
-                <Border Background="{StaticResource PrimaryRed}" CornerRadius="18,18,60,60" Padding="0,36,0,36">
+                <Border Background="{StaticResource BalanceHeroGradient}" CornerRadius="18,18,60,60" Padding="0,36,0,36">
                     <StackPanel HorizontalAlignment="Center">
                         <Border Width="110" Height="110" ClipToBounds="True" HorizontalAlignment="Center">
                             <Border.Clip>
@@ -19,7 +18,7 @@
                             <Image Source="/Assets/kasmate-logo.jpeg" Width="154" Height="154" Stretch="Uniform"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <TextBlock Text="Selamat Datang Kembali" Foreground="White" FontSize="24"
+                        <TextBlock Text="Selamat Datang Kembali" Foreground="White" FontSize="24" FontWeight="Bold"
                                    HorizontalAlignment="Center" Margin="0,16,0,4" />
                         <TextBlock Text="Masuk ke KasMate" Foreground="White" FontSize="13"
                                    HorizontalAlignment="Center" />
@@ -41,7 +40,7 @@
                         <Grid>
                             <PasswordBox x:Name="PasswordBoxInput" Background="Transparent" BorderThickness="0"
                                          Foreground="{DynamicResource TextDark}" CaretBrush="{DynamicResource TextDark}"
-                                         FontSize="14"
+                                         FontSize="14" PasswordChar="•"
                                          Padding="14,0,48,0" VerticalContentAlignment="Center" />
                             <TextBox x:Name="VisiblePasswordBox" Background="Transparent" BorderThickness="0"
                                      Foreground="{DynamicResource TextDark}" FontSize="14"

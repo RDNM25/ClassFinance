@@ -4,7 +4,6 @@ using System.Windows.Data;
 
 namespace ClassFinance.Converters
 {
-    /// <summary>Formats a decimal as "Rp 12.345" using Indonesian thousands separators.</summary>
     public class RupiahConverter : IValueConverter
     {
         private static readonly CultureInfo IdId = new("id-ID");

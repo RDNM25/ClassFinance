@@ -2,7 +2,6 @@ using System;
 
 namespace ClassFinance.Models
 {
-    /// <summary>Recurring weekly bill settings. Each generated week is stored as its own Tagihan.</summary>
     public class JadwalTagihanMingguan
     {
         public int Id { get; set; }

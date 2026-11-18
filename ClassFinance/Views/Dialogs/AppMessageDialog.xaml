@@ -11,7 +11,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         TextElement.Foreground="{DynamicResource TextDark}"
-        FontFamily="Segoe UI"
+        FontFamily="{StaticResource AppFont}"
         PreviewKeyDown="Dialog_PreviewKeyDown">
     <Window.Resources>
         <Style x:Key="DialogSecondaryButton" TargetType="Button">

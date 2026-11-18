@@ -1,6 +1,15 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
-$allowedOrigins = array_filter(array_map('trim', explode(',', getenv('KASMATE_CORS_ORIGINS') ?: '')));
+$localDevelopmentOrigins = [
+    'http://localhost:3000',
+    'http://localhost:5173',
+    'http://localhost:5500',
+    'http://127.0.0.1:3000',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:5500',
+];
+$configuredOrigins = explode(',', getenv('KASMATE_CORS_ORIGINS') ?: '');
+$allowedOrigins = array_unique(array_filter(array_map('trim', array_merge($localDevelopmentOrigins, $configuredOrigins))));
 $requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($requestOrigin !== '' && in_array($requestOrigin, $allowedOrigins, true)) {
     header('Access-Control-Allow-Origin: ' . $requestOrigin);

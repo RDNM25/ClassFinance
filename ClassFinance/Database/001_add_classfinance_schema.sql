@@ -1,5 +1,3 @@
--- Incremental migration for the existing `kasmate` MariaDB database.
--- Run this from phpMyAdmin with kasmate selected. Existing records are preserved.
 
 ALTER TABLE `users`
   ADD COLUMN `name` varchar(255) NULL AFTER `id`,
@@ -77,6 +75,3 @@ CREATE TABLE `notifications` (
   CONSTRAINT `notifications_bill_id_fk` FOREIGN KEY (`bill_id`) REFERENCES `bills` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- `payments` is retained to preserve existing data. New bill payments should be
--- recorded in `transaksi` and linked to `bill_students` to avoid duplicate records.
--- Existing rows remain unassigned until their class/bill mapping is known.

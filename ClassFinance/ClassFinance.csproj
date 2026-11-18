@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\kasmate-logo.jpeg" />
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <None Update="Assets\Fonts\PlusJakartaSans-OFL.txt" />
   </ItemGroup>
 
 </Project>

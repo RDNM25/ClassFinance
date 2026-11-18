@@ -12,6 +12,7 @@ namespace ClassFinance.Views.Dialogs
         private readonly int _kelasId;
         private readonly MainWindow _mainWindow;
         private readonly Action _onSaved;
+        private string _photoPath;
 
         public TambahTransaksiDialog(Bendahara bendahara, int kelasId, MainWindow mainWindow, Action onSaved)
         {
@@ -23,14 +24,25 @@ namespace ClassFinance.Views.Dialogs
             DatePickerInput.SelectedDate = DateTime.Now;
         }
 
+        private void ChoosePhoto_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedPath = TransactionPhotoHelper.SelectPhoto(_mainWindow);
+            if (string.IsNullOrWhiteSpace(selectedPath)) return;
+            _photoPath = selectedPath;
+            PhotoFileNameText.Text = System.IO.Path.GetFileName(selectedPath);
+            RemovePhotoButton.Visibility = Visibility.Visible;
+        }
+
+        private void RemovePhoto_Click(object sender, RoutedEventArgs e)
+        {
+            _photoPath = null;
+            PhotoFileNameText.Text = string.Empty;
+            RemovePhotoButton.Visibility = Visibility.Collapsed;
+        }
+
         private async void Save_Click(object sender, RoutedEventArgs e)
         {
             var description = DescriptionBox.Text.Trim();
-            // DatePicker only stores a date (no time-of-day -- WPF normalizes it to midnight
-            // internally), so combine whichever day was picked with the actual current time.
-            // Otherwise every new entry would sort as "00:00 today", landing below any other
-            // same-day transaction that has a real time, instead of at the top where a
-            // just-added entry belongs.
             var pickedDate = (DatePickerInput.SelectedDate ?? DateTime.Now).Date;
             var dateValue = pickedDate + DateTime.Now.TimeOfDay;
             var method = PaymentMethodCombo.SelectedItem is ComboBoxItem methodItem &&
@@ -49,10 +61,12 @@ namespace ClassFinance.Views.Dialogs
 
             try
             {
+                Transaksi transaction;
                 if (MasukRadio.IsChecked == true)
-                    await _bendahara.TambahPemasukanAsync(_kelasId, description, amount, dateValue, metode: method);
+                    transaction = await _bendahara.TambahPemasukanAsync(_kelasId, description, amount, dateValue, metode: method);
                 else
-                    await _bendahara.TambahPengeluaranAsync(_kelasId, description, amount, dateValue, method);
+                    transaction = await _bendahara.TambahPengeluaranAsync(_kelasId, description, amount, dateValue, method);
+                await TransactionPhotoHelper.AttachAfterSaveAsync(_mainWindow, transaction, _photoPath);
             }
             catch (Exception exception)
             {

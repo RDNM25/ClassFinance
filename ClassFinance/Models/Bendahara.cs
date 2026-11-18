@@ -6,7 +6,6 @@ using ClassFinance.Services;
 
 namespace ClassFinance.Models
 {
-    /// <summary>Treasurer account. Has full read/write access to cash, tagihan and reports.</summary>
     public class Bendahara : User
     {
         public Bendahara()
@@ -24,10 +23,10 @@ namespace ClassFinance.Models
         }
 
         public Task<Transaksi> TambahPengeluaranAsync(int kelasId, string category, decimal amount, DateTime date,
-            MetodeTransaksi metode = MetodeTransaksi.Tunai)
+            MetodeTransaksi metode = MetodeTransaksi.Tunai, int? siswaId = null)
         {
             return DataStore.Instance.TambahTransaksiAsync(kelasId, JenisTransaksi.Keluar, amount, date, category, null, Name,
-                metode: metode);
+                siswaId: siswaId, metode: metode);
         }
 
         public async Task UbahNominalTransaksiAsync(int transaksiId, decimal amount)
@@ -172,12 +171,11 @@ namespace ClassFinance.Models
             var store = DataStore.Instance;
             var ts = store.TagihanSiswaList.First(t => t.Id == tagihanSiswaId);
             var bill = store.TagihanList.First(t => t.Id == ts.TagihanId);
-            if (!bill.IsWeeklyOccurrence)
-                throw new InvalidOperationException("Pembayaran baru hanya dapat dicatat untuk tagihan mingguan.");
+            if (bill.IsArchived)
+                throw new InvalidOperationException("Tagihan yang sudah diarsipkan tidak dapat menerima pembayaran baru.");
 
             var siswa = store.Users.OfType<Siswa>().First(s => s.Id == ts.SiswaId);
 
-            // TRACK PARTIAL PAYMENTS
             ts.JumlahDibayar += amount;
             ts.AmountDue = Math.Max(0, ts.AmountDue - amount);
             ts.UpdateStatus();
@@ -187,7 +185,6 @@ namespace ClassFinance.Models
                 $"Pembayaran dari {siswa.Name}", tagihanSiswaId, Name, proofFile, siswaId: siswa.Id, metode: metode);
         }
 
-        // Record a refund as pending. It only reduces kas after the cash is paid out.
         public async Task<Transaksi> KembalikanDanaAsync(int kelasId, int siswaId, decimal amount, int tagihanSiswaId, DateTime? date = null,
             MetodeTransaksi metode = MetodeTransaksi.Tunai)
         {
@@ -234,19 +231,16 @@ namespace ClassFinance.Models
             await store.SaveChangesAsync();
         }
 
-        // Save overpayment to the student's balance and automatically apply it without inflating total cash
         public Task SimpanKelebihanAsync(int siswaId, decimal amount, DateTime? date = null,
             MetodeTransaksi metode = MetodeTransaksi.Tunai)
         {
             var siswa = DataStore.Instance.Users.OfType<Siswa>().First(s => s.Id == siswaId);
             siswa.SaldoTitipan += amount;
 
-            // Automatically check and apply stored balance to future bills with 0 cash added
-            return ProsesSaldoTitipanBerikutnyaAsync(siswaId, amount, date, metode);
+            return ProsesSaldoTitipanBerikutnyaAsync(siswaId, date, metode);
         }
 
-        // Automatically apply stored balance to subsequent bills with 0 additional cash added to the total kas
-        public async Task ProsesSaldoTitipanBerikutnyaAsync(int siswaId, decimal storedAmountContext = 0, DateTime? date = null,
+        public async Task ProsesSaldoTitipanBerikutnyaAsync(int siswaId, DateTime? date = null,
             MetodeTransaksi metode = MetodeTransaksi.Tunai)
         {
             var store = DataStore.Instance;
@@ -255,7 +249,7 @@ namespace ClassFinance.Models
                 .Where(bill => bill.KelasId == siswa.KelasId && bill.IsWeeklyOccurrence)
                 .Select(bill => bill.Id)
                 .ToHashSet();
-            if (ApplyStoredCredit(siswa, weeklyBillIds, storedAmountContext, date ?? DateTime.Now, metode))
+            if (ApplyStoredCredit(siswa, weeklyBillIds, date ?? DateTime.Now, metode))
                 await store.SaveChangesAsync();
         }
 
@@ -272,14 +266,12 @@ namespace ClassFinance.Models
             foreach (var student in store.Users.OfType<Siswa>()
                          .Where(student => student.KelasId == kelasId && student.SaldoTitipan > 0).ToList())
             {
-                var originalBalance = student.SaldoTitipan;
-                changed |= ApplyStoredCredit(student, weeklyBillIds, originalBalance, effectiveDate, metode);
+                changed |= ApplyStoredCredit(student, weeklyBillIds, effectiveDate, metode);
             }
             return changed;
         }
 
-        private bool ApplyStoredCredit(Siswa siswa, HashSet<int> weeklyBillIds, decimal storedAmountContext,
-            DateTime effectiveDate, MetodeTransaksi metode)
+        private bool ApplyStoredCredit(Siswa siswa, HashSet<int> weeklyBillIds, DateTime effectiveDate, MetodeTransaksi metode)
         {
             var unpaidBills = DataStore.Instance.TagihanSiswaList
                 .Where(ts => ts.SiswaId == siswa.Id && weeklyBillIds.Contains(ts.TagihanId) &&
@@ -296,14 +288,14 @@ namespace ClassFinance.Models
                 if (amountToPay <= 0) continue;
 
                 siswa.SaldoTitipan -= amountToPay;
+                var remainingSavings = siswa.SaldoTitipan;
                 ts.JumlahDibayar += amountToPay;
                 ts.AmountDue = Math.Max(0, ts.AmountDue - amountToPay);
                 ts.UpdateStatus();
 
-                // This balance was already counted as cash when it was first received.
                 DataStore.Instance.CreateTransaction(
                     siswa.KelasId, JenisTransaksi.Masuk, amountToPay, effectiveDate,
-                    $"Pembayaran dari {siswa.Name} (dari simpanan Rp {storedAmountContext:N0})", ts.Id, Name,
+                    $"Pembayaran dari {siswa.Name} (sisa simpanan Rp {remainingSavings:N0})", ts.Id, Name,
                     siswaId: siswa.Id, affectsKas: false, metode: metode);
                 changed = true;
             }
@@ -319,7 +311,6 @@ namespace ClassFinance.Models
 
         public void BackupDatabase()
         {
-            // Placeholder hook for a future export-to-file / cloud backup routine.
         }
     }
 }

@@ -3,19 +3,45 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Width="900" MaxWidth="920" TextElement.Foreground="{DynamicResource TextDark}">
     <UserControl.Resources>
+        <Style x:Key="StudentBillViewToggleButton" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextGray}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource PrimaryRed}" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.86" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="StudentDialogCloseButton" TargetType="Button" BasedOn="{StaticResource ThemeActionButton}">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="border" Background="{DynamicResource ActionButtonBackground}"
                                 BorderBrush="{DynamicResource ActionButtonBorder}" BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10" Padding="{TemplateBinding Padding}">
+                                CornerRadius="10">
                             <Grid>
                                 <Border x:Name="hoverFill" Background="{DynamicResource ActionButtonHoverBackground}"
                                         CornerRadius="9" Opacity="0" IsHitTestVisible="False" />
-                                <Border x:Name="pressedFill" Background="{DynamicResource ActionButtonPressedBackground}"
-                                        CornerRadius="9" Opacity="0" IsHitTestVisible="False" />
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   TextElement.Foreground="{TemplateBinding Foreground}" />
                             </Grid>
                         </Border>
@@ -39,22 +65,7 @@
                                 </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="pressedFill" Storyboard.TargetProperty="Opacity"
-                                                             To="1" Duration="0:0:0.07" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="pressedFill" Storyboard.TargetProperty="Opacity"
-                                                             To="0" Duration="0:0:0.1" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource ActionButtonPressedBackground}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource DisabledButtonBackground}" />
@@ -119,7 +130,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="TOTAL TERBAYAR" FontSize="9" FontWeight="Medium"
+                                    <TextBlock x:Name="TotalPaidLabel" Text="TOTAL TAGIHAN MINGGUAN TERBAYAR" FontSize="9" FontWeight="Medium"
                                                Foreground="{DynamicResource TextGray}" />
                                     <TextBlock x:Name="TotalPaidText" Text="Rp 0" FontSize="24" FontWeight="Medium"
                                                Foreground="{DynamicResource TextDark}" Margin="0,4,0,0" />
@@ -137,6 +148,17 @@
                         </Border>
                     </Grid>
 
+                    <Border Background="{DynamicResource SubtleBackground}" CornerRadius="11" Padding="4" HorizontalAlignment="Left" Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal">
+                            <ToggleButton x:Name="WeeklyPaymentsButton" Content="Tagihan mingguan"
+                                          Style="{StaticResource StudentBillViewToggleButton}" IsChecked="True"
+                                          Click="WeeklyPaymentsButton_Click" />
+                            <ToggleButton x:Name="IuranPaymentsButton" Content="Iuran"
+                                          Style="{StaticResource StudentBillViewToggleButton}"
+                                          Click="IuranPaymentsButton_Click" />
+                        </StackPanel>
+                    </Border>
+
                     <Grid Margin="0,0,0,9">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="1.1*" />
@@ -145,8 +167,8 @@
                             <ColumnDefinition Width="0.9*" />
                             <ColumnDefinition Width="1.15*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="MINGGU / PERIODE" Style="{StaticResource TableHeaderText}" />
-                        <TextBlock Grid.Column="1" Text="TANGGAL" Style="{StaticResource TableHeaderText}" />
+                        <TextBlock x:Name="PeriodColumnHeader" Text="MINGGU / PERIODE" Style="{StaticResource TableHeaderText}" />
+                        <TextBlock x:Name="DateColumnHeader" Grid.Column="1" Text="TANGGAL" Style="{StaticResource TableHeaderText}" />
                         <TextBlock Grid.Column="2" Text="STATUS" Style="{StaticResource TableHeaderText}" />
                         <TextBlock Grid.Column="3" Text="METODE" Style="{StaticResource TableHeaderText}" />
                         <TextBlock Grid.Column="4" Text="NOMINAL" Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
@@ -156,46 +178,48 @@
                     <ItemsControl x:Name="PaymentHistoryItems">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderColor}"
-                                        BorderThickness="0,0,0,1" Padding="0,10">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="1.1*" />
-                                            <ColumnDefinition Width="1.4*" />
-                                            <ColumnDefinition Width="1.05*" />
-                                            <ColumnDefinition Width="0.9*" />
-                                            <ColumnDefinition Width="1.15*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding WeekText}" FontSize="11" FontWeight="Medium"
-                                                   Foreground="{DynamicResource TextDark}" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{Binding PeriodText}" FontSize="10"
-                                                   Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
-                                        <Border Grid.Column="2" Background="{Binding StatusBackground}" CornerRadius="8"
-                                                Padding="7,3" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding StatusText}" FontSize="9" Foreground="{Binding StatusForeground}" />
-                                        </Border>
-                                        <TextBlock Grid.Column="3" Text="{Binding MethodText}" FontSize="10"
-                                                   Foreground="{DynamicResource TextGray}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding MethodText}" />
-                                        <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                            <TextBlock Text="{Binding AmountText}" FontSize="10" FontWeight="Medium"
-                                                       Foreground="{Binding AmountForeground}" TextAlignment="Right" />
-                                            <TextBlock Text="{Binding RemainingText}" FontSize="9" Foreground="{DynamicResource TextGray}"
-                                                       TextAlignment="Right" Margin="0,2,0,0">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                        <Style.Triggers>
-                                                            <Trigger Property="Text" Value="">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                            </Trigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
+                                <StackPanel>
+                                    <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderColor}"
+                                            BorderThickness="0,0,0,1" Padding="0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.1*" />
+                                                <ColumnDefinition Width="1.4*" />
+                                                <ColumnDefinition Width="1.05*" />
+                                                <ColumnDefinition Width="0.9*" />
+                                                <ColumnDefinition Width="1.15*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding WeekText}" FontSize="11" FontWeight="Medium"
+                                                       Foreground="{DynamicResource TextDark}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding PeriodText}" FontSize="10"
+                                                       Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
+                                            <Border Grid.Column="2" Background="{Binding StatusBackground}" CornerRadius="8"
+                                                    Padding="7,3" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding StatusText}" FontSize="9" Foreground="{Binding StatusForeground}" />
+                                            </Border>
+                                            <TextBlock Grid.Column="3" Text="{Binding MethodText}" FontSize="10"
+                                                       Foreground="{DynamicResource TextGray}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding MethodText}" />
+                                            <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                <TextBlock Text="{Binding AmountText}" FontSize="10" FontWeight="Medium"
+                                                           Foreground="{Binding AmountForeground}" TextAlignment="Right" />
+                                                <TextBlock Text="{Binding RemainingText}" FontSize="9" Foreground="{DynamicResource TextGray}"
+                                                           TextAlignment="Right" Margin="0,2,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                            <Style.Triggers>
+                                                                <Trigger Property="Text" Value="">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

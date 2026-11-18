@@ -1,0 +1,32 @@
+<UserControl x:Class="ClassFinance.Views.Dialogs.BuatKelasDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="460" TextElement.Foreground="{DynamicResource TextDark}">
+    <StackPanel Margin="26">
+        <TextBlock Text="Tambah kelas baru" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,7" />
+        <TextBlock Text="Buat ruang kelas baru untuk mulai mengelola siswa dan kasnya."
+                   FontSize="11" Foreground="{DynamicResource TextGray}" TextWrapping="Wrap" Margin="0,0,0,18" />
+
+        <TextBlock Text="Nama kelas" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="2,0,0,4" />
+        <TextBox x:Name="NameBox" Style="{StaticResource RoundedTextBox}" MaxLength="150" Margin="0,0,0,12" />
+
+        <TextBlock Text="Nama sekolah (opsional)" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="2,0,0,4" />
+        <TextBox x:Name="SchoolNameBox" Style="{StaticResource RoundedTextBox}" MaxLength="255" Margin="0,0,0,12" />
+
+        <TextBlock Text="Tahun ajaran" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="2,0,0,4" />
+        <TextBox x:Name="AcademicYearBox" Style="{StaticResource RoundedTextBox}" MaxLength="20" Margin="0,0,0,12" />
+
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource AccentText}" FontSize="12" Margin="2,0,0,10"
+                   Visibility="Collapsed" TextWrapping="Wrap" />
+
+        <Grid Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="CancelButton" Grid.Column="0" Content="Batal" Style="{StaticResource OutlineButton}" Click="Cancel_Click" />
+            <Button x:Name="SaveButton" Grid.Column="2" Content="Tambah kelas" Style="{StaticResource PrimaryButton}" Click="Save_Click" />
+        </Grid>
+    </StackPanel>
+</UserControl>

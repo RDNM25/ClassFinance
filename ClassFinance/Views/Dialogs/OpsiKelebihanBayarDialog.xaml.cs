@@ -16,9 +16,11 @@ namespace ClassFinance.Views.Dialogs
         private readonly MetodeTransaksi _metode;
         private readonly MainWindow _mainWindow;
         private readonly Action _onSaved;
+        private readonly string _photoPath;
 
         public OpsiKelebihanBayarDialog(Bendahara bendahara, Siswa siswa, TagihanSiswa tagihan,
-            decimal totalBayar, DateTime paymentDate, MetodeTransaksi metode, MainWindow mainWindow, Action onSaved)
+            decimal totalBayar, DateTime paymentDate, MetodeTransaksi metode, MainWindow mainWindow, Action onSaved,
+            string photoPath = null)
         {
             InitializeComponent();
             _bendahara = bendahara;
@@ -29,6 +31,7 @@ namespace ClassFinance.Views.Dialogs
             _metode = metode;
             _mainWindow = mainWindow;
             _onSaved = onSaved;
+            _photoPath = photoPath;
 
             decimal kelebihan = _totalBayar - _tagihan.AmountDue;
             InfoText.Text = $"Nominal bayar (Rp {_totalBayar:N0}) melebihi sisa tagihan. Terdapat kelebihan dana sebesar Rp {kelebihan:N0}.";
@@ -39,8 +42,7 @@ namespace ClassFinance.Views.Dialogs
             decimal kelebihan = _totalBayar - _tagihan.AmountDue;
             try
             {
-                // Record the received payment, then handle its excess according to the selected option.
-                await _bendahara.CatatPembayaranAsync(_tagihan.Id, _totalBayar, _metode, date: _paymentDate);
+                var transaction = await _bendahara.CatatPembayaranAsync(_tagihan.Id, _totalBayar, _metode, date: _paymentDate);
 
                 if (SimpanRadio.IsChecked == true)
                 {
@@ -50,6 +52,8 @@ namespace ClassFinance.Views.Dialogs
                 {
                     await _bendahara.KembalikanDanaAsync(_siswa.KelasId, _siswa.Id, kelebihan, _tagihan.Id, _paymentDate, _metode);
                 }
+
+                await TransactionPhotoHelper.AttachAfterSaveAsync(_mainWindow, transaction, _photoPath);
             }
             catch (Exception exception)
             {

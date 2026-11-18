@@ -1,10 +1,14 @@
 using System;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Collections.Generic;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using ClassFinance.Models;
 
 namespace ClassFinance.Services
 {
@@ -45,6 +49,19 @@ namespace ClassFinance.Services
             return data.User;
         }
 
+        public async Task<ApiCreatedClass> CreateClassAsync(string name, string schoolName, string academicYear)
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Post, "classes/create.php");
+            request.Content = JsonContent.Create(new
+            {
+                name,
+                schoolName,
+                academicYear
+            }, options: JsonOptions);
+            using var response = await Http.SendAsync(request);
+            return await ReadDataAsync<ApiCreatedClass>(response);
+        }
+
         public async Task<ApiUserIdentity> UpdateProfileAsync(string currentPassword, string username, string newPassword)
         {
             using var request = CreateAuthorizedRequest(HttpMethod.Post, "auth/update_profile.php");
@@ -73,6 +90,76 @@ namespace ClassFinance.Services
             await ReadDataAsync<ApiMessage>(response);
         }
 
+        public async Task SetStudentAndroidPasswordAsync(int studentId, string password)
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Post, "students/set_android_password.php");
+            request.Content = JsonContent.Create(new { studentId, password }, options: JsonOptions);
+            using var response = await Http.SendAsync(request);
+            await ReadDataAsync<ApiStudentPasswordUpdate>(response);
+        }
+
+        public async Task<List<PaymentRequest>> GetPendingPaymentRequestsAsync()
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Get, "desktop/payment-requests.php");
+            using var response = await Http.SendAsync(request);
+            return await ReadDataAsync<List<PaymentRequest>>(response);
+        }
+
+        public async Task ReviewPaymentRequestAsync(int requestId, string decision, string reviewNote = null)
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Post, "desktop/payment-review.php");
+            request.Content = JsonContent.Create(new { requestId, decision, reviewNote }, options: JsonOptions);
+            using var response = await Http.SendAsync(request);
+            await ReadDataAsync<ApiPaymentRequestReview>(response);
+        }
+
+        public async Task<byte[]> GetPaymentProofAsync(int requestId)
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Get, $"desktop/payment-proof.php?id={requestId}");
+            using var response = await Http.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                await ReadDataAsync<ApiMessage>(response);
+            return await response.Content.ReadAsByteArrayAsync();
+        }
+
+        public async Task<byte[]> GetTransactionPaymentProofAsync(int transactionId)
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Get,
+                $"desktop/payment-proof.php?transactionId={transactionId}");
+            using var response = await Http.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                await ReadDataAsync<ApiMessage>(response);
+            return await response.Content.ReadAsByteArrayAsync();
+        }
+
+        public async Task<string> UploadTransactionProofAsync(int transactionId, string filePath)
+        {
+            var fileInfo = new FileInfo(filePath);
+            if (!fileInfo.Exists) throw new FileNotFoundException("The selected photo could not be found.", filePath);
+            if (fileInfo.Length > 10 * 1024 * 1024)
+                throw new InvalidOperationException("The selected photo must be 10 MB or smaller.");
+
+            var mediaType = Path.GetExtension(filePath).ToLowerInvariant() switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                _ => throw new InvalidOperationException("Choose a JPG, PNG, or WebP photo.")
+            };
+
+            using var request = CreateAuthorizedRequest(HttpMethod.Post, "desktop/transaction-proof-upload.php");
+            using var content = new MultipartFormDataContent();
+            content.Add(new StringContent(transactionId.ToString()), "transactionId");
+            var photoContent = new ByteArrayContent(await File.ReadAllBytesAsync(filePath));
+            photoContent.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
+            content.Add(photoContent, "proof", Path.GetFileName(filePath));
+            request.Content = content;
+
+            using var response = await Http.SendAsync(request);
+            var result = await ReadDataAsync<ApiTransactionProofUpload>(response);
+            return string.IsNullOrWhiteSpace(result.FileName) ? Path.GetFileName(filePath) : result.FileName;
+        }
+
         public async Task LogoutAsync()
         {
             var token = _token;
@@ -87,11 +174,9 @@ namespace ClassFinance.Services
             }
             catch (HttpRequestException)
             {
-                // The local session still ends even when Apache is temporarily unreachable.
             }
             catch (TaskCanceledException)
             {
-                // Avoid leaving an unobserved fire-and-forget logout exception.
             }
             finally
             {
@@ -171,10 +256,37 @@ namespace ClassFinance.Services
         public string Message { get; set; }
     }
 
+    internal sealed class ApiStudentPasswordUpdate
+    {
+        public int StudentId { get; set; }
+        public bool AndroidAccessEnabled { get; set; }
+    }
+
+    internal sealed class ApiPaymentRequestReview
+    {
+        public int RequestId { get; set; }
+        public string Status { get; set; }
+        public int? TransactionId { get; set; }
+    }
+
+    internal sealed class ApiTransactionProofUpload
+    {
+        public int TransactionId { get; set; }
+        public string FileName { get; set; }
+    }
+
     internal sealed class ApiLoginData
     {
         public string Token { get; set; }
         public ApiUserIdentity User { get; set; }
+    }
+
+    internal sealed class ApiCreatedClass
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string SchoolName { get; set; }
+        public string AcademicYear { get; set; }
     }
 
     internal sealed class ApiUserIdentity
@@ -281,6 +393,9 @@ namespace ClassFinance.Services
         public string Description { get; set; }
         public int? StudentId { get; set; }
         public int? BillStudentId { get; set; }
+        public int? PaymentProofRequestId { get; set; }
+        public string PaymentProofFileName { get; set; }
+        public bool PaymentProofAvailable { get; set; }
         public string CreatedBy { get; set; }
         public DateTime CreatedAt { get; set; }
         public bool AffectsKas { get; set; }

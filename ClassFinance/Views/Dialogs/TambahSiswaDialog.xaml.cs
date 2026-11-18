@@ -46,7 +46,6 @@ namespace ClassFinance.Views.Dialogs
                 Name = name,
                 Nis = nis,
                 KelasId = _kelasId,
-                // Students are roster entries and do not authenticate to the staff API.
                 Username = $"siswa-{nis}",
             };
             DataStore.Instance.Users.Add(siswa);

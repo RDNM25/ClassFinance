@@ -16,6 +16,7 @@ namespace ClassFinance.Views.Dialogs
         private readonly TagihanSiswa _tagihan;
         private readonly MainWindow _mainWindow;
         private readonly Action _onSaved;
+        private string _photoPath;
 
         public BayarManualDialog(Bendahara bendahara, Siswa siswa, TagihanSiswa tagihan, MainWindow mainWindow, Action onSaved)
         {
@@ -34,6 +35,10 @@ namespace ClassFinance.Views.Dialogs
                 var dateRange = $"{periodStart.ToString("dd MMM", IdId)}–{periodEnd.ToString("dd MMM yyyy", IdId)}";
                 PaymentTargetText.Text = $"Dialokasikan ke: Minggu ke-{weekNumber} ({dateRange})";
             }
+            else if (bill?.IsIuranKhusus == true)
+            {
+                PaymentTargetText.Text = $"Dialokasikan ke: Iuran · {bill.Name}";
+            }
             else
             {
                 PaymentTargetText.Visibility = Visibility.Collapsed;
@@ -51,29 +56,23 @@ namespace ClassFinance.Views.Dialogs
                 return;
             }
 
-            // DatePicker only stores a date (no time-of-day), so combine whichever day
-            // was picked with the actual current time -- otherwise a payment made
-            // "today" would sort as if it happened at 00:00.
             var pickedDate = (DatePickerInput.SelectedDate ?? DateTime.Now).Date;
             var paymentDate = pickedDate + DateTime.Now.TimeOfDay;
             var method = SelectedPaymentMethod();
 
             if (amount > _tagihan.AmountDue)
             {
-                // Overpayment logic: Close this and open the OpsiKelebihanBayar dialog,
-                // carrying the chosen date along so both dialogs record the same payment
-                // at the same date instead of asking for it twice.
                 _mainWindow.CloseModal();
                 var overpaymentDialog = new OpsiKelebihanBayarDialog(
-                    _bendahara, _siswa, _tagihan, amount, paymentDate, method, _mainWindow, _onSaved);
+                    _bendahara, _siswa, _tagihan, amount, paymentDate, method, _mainWindow, _onSaved, _photoPath);
                 _mainWindow.ShowModal(overpaymentDialog);
             }
             else
             {
-                // Normal or partial payment logic
+                Transaksi transaction;
                 try
                 {
-                    await _bendahara.CatatPembayaranAsync(_tagihan.Id, amount, method, date: paymentDate);
+                    transaction = await _bendahara.CatatPembayaranAsync(_tagihan.Id, amount, method, date: paymentDate);
                 }
                 catch (Exception exception)
                 {
@@ -81,9 +80,26 @@ namespace ClassFinance.Views.Dialogs
                     ErrorText.Visibility = Visibility.Visible;
                     return;
                 }
+                await TransactionPhotoHelper.AttachAfterSaveAsync(_mainWindow, transaction, _photoPath);
                 _onSaved?.Invoke();
                 _mainWindow.CloseModal();
             }
+        }
+
+        private void ChoosePhoto_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedPath = TransactionPhotoHelper.SelectPhoto(_mainWindow);
+            if (string.IsNullOrWhiteSpace(selectedPath)) return;
+            _photoPath = selectedPath;
+            PhotoFileNameText.Text = System.IO.Path.GetFileName(selectedPath);
+            RemovePhotoButton.Visibility = Visibility.Visible;
+        }
+
+        private void RemovePhoto_Click(object sender, RoutedEventArgs e)
+        {
+            _photoPath = null;
+            PhotoFileNameText.Text = string.Empty;
+            RemovePhotoButton.Visibility = Visibility.Collapsed;
         }
 
         private MetodeTransaksi SelectedPaymentMethod() =>

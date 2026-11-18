@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using ClassFinance.Models;
@@ -14,6 +13,7 @@ namespace ClassFinance.Views.Dialogs
         private readonly int _kelasId;
         private readonly MainWindow _mainWindow;
         private readonly Action _onSaved;
+        private string _photoPath;
 
         public TarikKasDialog(Bendahara bendahara, int kelasId, MainWindow mainWindow, Action onSaved)
         {
@@ -23,6 +23,22 @@ namespace ClassFinance.Views.Dialogs
             _mainWindow = mainWindow;
             _onSaved = onSaved;
             DatePickerInput.SelectedDate = DateTime.Now;
+        }
+
+        private void ChoosePhoto_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedPath = TransactionPhotoHelper.SelectPhoto(_mainWindow);
+            if (string.IsNullOrWhiteSpace(selectedPath)) return;
+            _photoPath = selectedPath;
+            PhotoFileNameText.Text = System.IO.Path.GetFileName(selectedPath);
+            RemovePhotoButton.Visibility = Visibility.Visible;
+        }
+
+        private void RemovePhoto_Click(object sender, RoutedEventArgs e)
+        {
+            _photoPath = null;
+            PhotoFileNameText.Text = string.Empty;
+            RemovePhotoButton.Visibility = Visibility.Collapsed;
         }
 
         private async void Save_Click(object sender, RoutedEventArgs e)
@@ -38,13 +54,8 @@ namespace ClassFinance.Views.Dialogs
                 return;
             }
 
-            //  BALANCE CHECK LOGIC 
-            // Calculate current balance (HitungSaldo already excludes bookkeeping-only
-            // entries like applying stored student balance to a bill, so this matches
-            // what the rest of the app shows as the real cash total).
             var saldoSekarang = DataStore.Instance.KelasList.First(k => k.Id == _kelasId).HitungSaldo();
 
-            // Prevent overdraft
             if (amount > saldoSekarang)
             {
                 decimal kurangAmount = amount - saldoSekarang;
@@ -52,11 +63,7 @@ namespace ClassFinance.Views.Dialogs
                 ErrorText.Visibility = Visibility.Visible;
                 return;
             }
-            // -------------------------------
 
-            // DatePicker only stores a date (no time-of-day), so combine whichever day
-            // was picked with the actual current time -- otherwise a withdrawal made
-            // "today" would sort as if it happened at 00:00.
             var pickedDate = (DatePickerInput.SelectedDate ?? DateTime.Now).Date;
             var dateValue = pickedDate + DateTime.Now.TimeOfDay;
             var method = PaymentMethodCombo.SelectedItem is ComboBoxItem methodItem &&
@@ -66,7 +73,8 @@ namespace ClassFinance.Views.Dialogs
 
             try
             {
-                await _bendahara.TambahPengeluaranAsync(_kelasId, description, amount, dateValue, method);
+                var transaction = await _bendahara.TambahPengeluaranAsync(_kelasId, description, amount, dateValue, method);
+                await TransactionPhotoHelper.AttachAfterSaveAsync(_mainWindow, transaction, _photoPath);
             }
             catch (Exception exception)
             {

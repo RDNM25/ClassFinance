@@ -17,6 +17,7 @@ namespace ClassFinance.Models
         public DateTime? PeriodEnd { get; set; }
         public bool IsArchived { get; set; }
         public bool IsWeeklyOccurrence => !IsArchived && WeeklyScheduleId.HasValue && PeriodStart.HasValue && PeriodEnd.HasValue;
+        public bool IsIuranKhusus => !IsArchived && !WeeklyScheduleId.HasValue && !PeriodStart.HasValue && !PeriodEnd.HasValue;
 
 
         public void GenerateTagihanSiswa(DataStore store)

@@ -17,6 +17,7 @@ namespace ClassFinance.Models
             DataStore.Instance.TransaksiList
                 .Where(t => t.KelasId == Id)
                 .OrderByDescending(t => t.Date)
+                .ThenByDescending(t => t.Id)
                 .ToList();
     }
 }

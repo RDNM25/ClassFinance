@@ -27,6 +27,8 @@ namespace ClassFinance.Views
         public DateTime? LastPaymentDate { get; init; }
         public MetodeTransaksi? LastPaymentMethod { get; init; }
         public bool CanManage { get; init; }
+        public bool CanSetAndroidPassword { get; init; }
+        public bool HasActions => CanManage || CanSetAndroidPassword;
         public decimal OutstandingAmount { get; init; }
         public string Initials => MakeInitials(Siswa?.Name);
         public string LastPaymentDateText => LastPaymentDate?.ToString("dd MMM yyyy", IdId) ?? "Belum ada pembayaran";
@@ -72,6 +74,7 @@ namespace ClassFinance.Views
     public partial class SiswaPage : UserControl
     {
         private static readonly CultureInfo IdId = CultureInfo.GetCultureInfo("id-ID");
+        private const string DefaultStudentAndroidPassword = "12345678";
         private const int StudentsPerPage = 5;
         private readonly User _currentUser;
         private readonly MainWindow _mainWindow;
@@ -91,9 +94,15 @@ namespace ClassFinance.Views
             {
                 Siswa siswa => siswa.KelasId,
                 WaliKelas waliKelas => waliKelas.KelasId,
+                Admin admin => admin.SelectedClassId ?? 0,
                 _ => DataStore.Instance.KelasList.First().Id
             };
             _selectedWeekStart = JadwalTagihanMingguanService.MondayOf(DateTime.Today);
+
+            var className = DataStore.Instance.KelasList.FirstOrDefault(item => item.Id == _kelasId)?.Name;
+            TitleText.Text = currentUser is Admin && !string.IsNullOrWhiteSpace(className)
+                ? $"Data Siswa · {className}"
+                : "Data Siswa";
 
             bool canManage = currentUser is Bendahara || currentUser is WaliKelas;
             TambahButton.Visibility = canManage ? Visibility.Visible : Visibility.Collapsed;
@@ -291,6 +300,15 @@ namespace ClassFinance.Views
                 .Where(entry => entry.Status != StatusTagihan.Proses && entry.AmountDue > 0)
                 .ToList();
             var relatedEntryIds = entries.Select(entry => entry.Id).ToHashSet();
+            var transactionsByEntry = store.TransaksiList
+                .Where(transaction => transaction.TagihanSiswaId.HasValue &&
+                                      relatedEntryIds.Contains(transaction.TagihanSiswaId.Value))
+                .GroupBy(transaction => transaction.TagihanSiswaId.Value)
+                .ToDictionary(group => group.Key, group => group.ToList());
+            IEnumerable<Transaksi> TransactionsForEntry(TagihanSiswa entry) =>
+                transactionsByEntry.TryGetValue(entry.Id, out var transactions)
+                    ? transactions
+                    : Enumerable.Empty<Transaksi>();
             var lastPayment = store.TransaksiList
                 .Where(transaction => transaction.Type == JenisTransaksi.Masuk &&
                                       (transaction.SiswaId == student.Id ||
@@ -308,7 +326,8 @@ namespace ClassFinance.Views
             return new SiswaRosterItem
             {
                 Siswa = student,
-                TotalDibayar = entries.Sum(entry => entry.JumlahDibayar),
+                TotalDibayar = entries.Sum(entry => PaymentAccounting.CashReceivedForBillEntry(
+                    entry, TransactionsForEntry(entry))),
                 UnpaidCount = unpaidEntries.Count,
                 ProsesCount = entries.Count(entry => entry.Status == StatusTagihan.Proses),
                 TotalTagihanCount = entries.Count,
@@ -316,43 +335,20 @@ namespace ClassFinance.Views
                 LastPaymentDate = lastPayment?.Date,
                 LastPaymentMethod = lastPayment?.Metode,
                 LastWeekNumber = lastWeekNumber,
-                CanManage = _currentUser is Bendahara
+                CanManage = _currentUser is Bendahara,
+                CanSetAndroidPassword = _currentUser is Admin or Bendahara or WaliKelas
             };
         }
 
         private void ApplyFilter()
         {
-            // XAML events can fire while InitializeComponent is still creating
-            // controls. Ignore those early events until all filter/list controls exist.
             if (SearchBox == null || FilterCombo == null || SortCombo == null || SiswaItems == null || EmptyText == null ||
                 StudentPagination == null || PreviousPageButton == null || NextPageButton == null || PaginationPages == null)
                 return;
 
             var store = DataStore.Instance;
             var keyword = SearchBox.Text?.Trim() ?? string.Empty;
-            var rows = store.Users.OfType<Siswa>()
-                .Where(student => student.KelasId == _kelasId)
-                .Select(ToRosterItem)
-                .Where(item => string.IsNullOrWhiteSpace(keyword) ||
-                               (item.Siswa.Name?.Contains(keyword, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
-                               (item.Siswa.Nis?.Contains(keyword, StringComparison.CurrentCultureIgnoreCase) ?? false));
-
-            var filter = (FilterCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
-            rows = filter switch
-            {
-                "Unpaid" => rows.Where(item => item.UnpaidCount > 0),
-                "Paid" => rows.Where(item => item.TotalTagihanCount > 0 && item.UnpaidCount == 0 && item.ProsesCount == 0),
-                "NoBill" => rows.Where(item => item.TotalTagihanCount == 0),
-                _ => rows
-            };
-
-            var sort = (SortCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Unpaid";
-            var sortedRows = sort == "Name"
-                ? rows.OrderBy(item => item.Siswa.Name).ToList()
-                : rows.OrderByDescending(item => item.UnpaidCount)
-                    .ThenByDescending(item => item.OutstandingAmount)
-                    .ThenBy(item => item.Siswa.Name)
-                    .ToList();
+            var sortedRows = GetFilteredRosterItems();
 
             int pageCount = Math.Max(1, (int)Math.Ceiling(sortedRows.Count / (double)StudentsPerPage));
             _currentPageIndex = Math.Clamp(_currentPageIndex, 0, pageCount - 1);
@@ -378,6 +374,64 @@ namespace ClassFinance.Views
             EmptyText.Text = string.IsNullOrWhiteSpace(keyword) && store.Users.OfType<Siswa>().All(student => student.KelasId != _kelasId)
                 ? "Belum ada siswa terdaftar di kelas ini."
                 : "Siswa tidak ditemukan untuk filter ini.";
+        }
+
+        private List<SiswaRosterItem> GetFilteredRosterItems()
+        {
+            var keyword = SearchBox.Text?.Trim() ?? string.Empty;
+            var store = DataStore.Instance;
+            var rows = store.Users.OfType<Siswa>()
+                .Where(student => student.KelasId == _kelasId)
+                .Select(ToRosterItem)
+                .Where(item => string.IsNullOrWhiteSpace(keyword) ||
+                               (item.Siswa.Name?.Contains(keyword, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+                               (item.Siswa.Nis?.Contains(keyword, StringComparison.CurrentCultureIgnoreCase) ?? false));
+
+            var filter = (FilterCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
+            rows = filter switch
+            {
+                "Unpaid" => rows.Where(item => item.UnpaidCount > 0),
+                "Paid" => rows.Where(item => item.TotalTagihanCount > 0 && item.UnpaidCount == 0 && item.ProsesCount == 0),
+                "NoBill" => rows.Where(item => item.TotalTagihanCount == 0),
+                _ => rows
+            };
+
+            var sort = (SortCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Unpaid";
+            var sortedRows = sort == "Name"
+                ? rows.OrderBy(item => item.Siswa.Name).ToList()
+                : rows.OrderByDescending(item => item.UnpaidCount)
+                    .ThenByDescending(item => item.OutstandingAmount)
+                    .ThenBy(item => item.Siswa.Name)
+                    .ToList();
+            return sortedRows;
+        }
+
+        private void ExportButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var rows = GetFilteredRosterItems()
+                    .Select(item => ExcelExportService.Row(
+                        item.Siswa.Name,
+                        item.Siswa.Nis,
+                        item.StatusText,
+                        item.TotalDibayar,
+                        item.OutstandingAmount,
+                        item.LastPaymentDate?.ToString("dd MMM yyyy", IdId) ?? "Belum ada pembayaran",
+                        item.LastPaymentMethodText))
+                    .ToList();
+                var sheet = new ExcelExportSheet("Data Siswa",
+                    new[] { "Nama", "NIS", "Status kas", "Total dibayar", "Sisa tagihan", "Terakhir bayar", "Metode / minggu" }, rows);
+                var savedPath = ExcelExportService.SaveWorkbook(_mainWindow, "KasMate_Data_Siswa.xlsx", new[] { sheet });
+                if (savedPath != null)
+                    AppMessageBox.Show(_mainWindow, $"Data siswa berhasil diekspor ke:\n{savedPath}", "Ekspor Excel berhasil",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception exception)
+            {
+                AppMessageBox.Show(_mainWindow, exception.Message, "Ekspor Excel gagal",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private static Brush FindBrush(string key) =>
@@ -486,8 +540,8 @@ namespace ClassFinance.Views
 
         private void ShowStudentActions_Click(object sender, RoutedEventArgs e)
         {
-            if (_currentUser is not Bendahara || sender is not Button button ||
-                button.DataContext is not SiswaRosterItem rosterItem)
+            if (sender is not Button button || button.DataContext is not SiswaRosterItem rosterItem ||
+                !rosterItem.HasActions)
                 return;
 
             if (CloseOpenStudentMenuIfSameButton(button))
@@ -501,8 +555,13 @@ namespace ClassFinance.Views
                 Style = (Style)FindResource("PopupActionMenu"),
                 Placement = PlacementMode.Bottom
             };
-            menu.Items.Add(CreateStudentMenuItem("Ubah data siswa", rosterItem.Siswa, EditSiswa_Click));
-            menu.Items.Add(CreateStudentMenuItem("Hapus siswa", rosterItem.Siswa, Hapus_Click));
+            menu.Items.Add(CreateStudentMenuItem(
+                $"Atur password aplikasi · {DefaultStudentAndroidPassword}", rosterItem.Siswa, SetStudentAndroidPassword_Click));
+            if (rosterItem.CanManage)
+            {
+                menu.Items.Add(CreateStudentMenuItem("Ubah data siswa", rosterItem.Siswa, EditSiswa_Click));
+                menu.Items.Add(CreateStudentMenuItem("Hapus siswa", rosterItem.Siswa, Hapus_Click));
+            }
             menu.PlacementTarget = button;
             menu.Closed += (_, _) =>
             {
@@ -513,6 +572,31 @@ namespace ClassFinance.Views
 
             _openStudentMenu = menu;
             menu.IsOpen = menu.Items.Count > 0;
+        }
+
+        private async void SetStudentAndroidPassword_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement element || element.Tag is not Siswa siswa)
+                return;
+
+            var confirm = AppMessageBox.Show(_mainWindow,
+                $"Atur password aplikasi KasMate untuk {siswa.Name} menjadi {DefaultStudentAndroidPassword}? Sesi siswa yang sedang aktif akan dikeluarkan.",
+                "Akses aplikasi siswa", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                await KasMateApiClient.Instance.SetStudentAndroidPasswordAsync(siswa.Id, DefaultStudentAndroidPassword);
+                AppMessageBox.Show(_mainWindow,
+                    $"Akun aplikasi {siswa.Name} siap. Password: {DefaultStudentAndroidPassword}",
+                    "Password siswa disimpan", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception exception)
+            {
+                AppMessageBox.Show(_mainWindow, exception.Message, "Password tidak dapat disimpan",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private bool CloseOpenStudentMenuIfSameButton(Button button)

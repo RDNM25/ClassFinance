@@ -1,611 +1,606 @@
-<UserControl x:Class="ClassFinance.Views.DashboardPage"
-      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      xmlns:conv="clr-namespace:ClassFinance.Converters"
-      xmlns:behaviors="clr-namespace:ClassFinance.Behaviors"
-      Background="{DynamicResource PageBackground}"
-      TextElement.Foreground="{DynamicResource TextDark}" SizeChanged="Page_SizeChanged">
-    <UserControl.Resources>
-        <Style x:Key="PanelCard" TargetType="Border" BasedOn="{StaticResource Card}">
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="20" />
-            <Setter Property="Effect" Value="{x:Null}" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Effect" Value="{x:Null}" />
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="ClassFinance.Views.DashboardPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:conv="clr-namespace:ClassFinance.Converters" xmlns:behaviors="clr-namespace:ClassFinance.Behaviors" Background="{DynamicResource PageBackground}" TextElement.Foreground="{DynamicResource TextDark}" xmlns:views="clr-namespace:ClassFinance.Views" SizeChanged="Page_SizeChanged">
+  <FrameworkElement.Resources>
+    <ResourceDictionary>
+      <Style x:Key="PanelCard" TargetType="{x:Type Border}" BasedOn="{StaticResource Card}">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Border.CornerRadius" Value="18" />
+        <Setter Property="Border.Padding" Value="20" />
+        <Setter Property="UIElement.Effect" Value="{x:Null}" />
+        <Style.Triggers>
+          <Trigger Property="UIElement.IsMouseOver" Value="True">
+            <Setter Property="UIElement.Effect" Value="{x:Null}" />
+          </Trigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="MetricCard" TargetType="{x:Type Border}" BasedOn="{StaticResource TopMetricCard}">
+        <Setter Property="Height" Value="172" />
+        <Setter Property="Border.Padding" Value="20" />
+      </Style>
+      <Style x:Key="DashboardThemeActionButton" TargetType="{x:Type Button}" BasedOn="{StaticResource ThemeActionButton}">
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type Button}">
+              <Border Name="border" Background="{DynamicResource ActionButtonBackground}" BorderBrush="{DynamicResource ActionButtonBorder}" BorderThickness="{TemplateBinding Control.BorderThickness}" CornerRadius="14">
+                <Grid>
+                  <Border Name="hoverFill" Background="{DynamicResource ActionButtonHoverBackground}" CornerRadius="13" Opacity="0" IsHitTestVisible="False" />
+                  <ContentPresenter Margin="{TemplateBinding Control.Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Control.Foreground}" />
+                </Grid>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="UIElement.IsMouseOver" Value="True">
+                  <TriggerBase.EnterActions>
+                    <BeginStoryboard>
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="hoverFill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" />
+                      </Storyboard>
+                    </BeginStoryboard>
+                  </TriggerBase.EnterActions>
+                  <TriggerBase.ExitActions>
+                    <BeginStoryboard>
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="hoverFill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.11" />
+                      </Storyboard>
+                    </BeginStoryboard>
+                  </TriggerBase.ExitActions>
                 </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="MetricCard" TargetType="Border" BasedOn="{StaticResource TopMetricCard}">
-            <Setter Property="Height" Value="172" />
-            <Setter Property="Padding" Value="20" />
-        </Style>
-        <Style x:Key="DashboardThemeActionButton" TargetType="Button" BasedOn="{StaticResource ThemeActionButton}">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{DynamicResource ActionButtonBackground}"
-                                BorderBrush="{DynamicResource ActionButtonBorder}" BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="12" Padding="{TemplateBinding Padding}">
-                            <Grid>
-                                <Border x:Name="hoverFill" Background="{DynamicResource ActionButtonHoverBackground}"
-                                        CornerRadius="11" Opacity="0" IsHitTestVisible="False" />
-                                <Border x:Name="pressedFill" Background="{DynamicResource ActionButtonPressedBackground}"
-                                        CornerRadius="11" Opacity="0" IsHitTestVisible="False" />
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  TextElement.Foreground="{TemplateBinding Foreground}" />
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="hoverFill" Storyboard.TargetProperty="Opacity"
-                                                             To="1" Duration="0:0:0.14" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="hoverFill" Storyboard.TargetProperty="Opacity"
-                                                             To="0" Duration="0:0:0.11" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="pressedFill" Storyboard.TargetProperty="Opacity"
-                                                             To="1" Duration="0:0:0.07" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="pressedFill" Storyboard.TargetProperty="Opacity"
-                                                             To="0" Duration="0:0:0.1" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="border" Property="Background" Value="{DynamicResource DisabledButtonBackground}" />
-                                <Setter Property="Foreground" Value="{DynamicResource DisabledButtonText}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="DashboardWhiteActionButton" TargetType="Button">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource ThemeFocusVisual}" />
-            <Setter Property="Foreground" Value="Black" />
-            <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="White" CornerRadius="12"
-                                Padding="{TemplateBinding Padding}">
-                            <Grid>
-                                <Border x:Name="hoverFill" Background="{DynamicResource ButtonHoverBackground}" CornerRadius="12"
-                                        Opacity="0" IsHitTestVisible="False" />
-                                <Border x:Name="pressedFill" Background="{DynamicResource DisabledButtonBackground}" CornerRadius="12"
-                                        Opacity="0" IsHitTestVisible="False" />
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  TextElement.Foreground="{TemplateBinding Foreground}" />
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="hoverFill" Storyboard.TargetProperty="Opacity"
-                                                             To="1" Duration="0:0:0.14" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="hoverFill" Storyboard.TargetProperty="Opacity"
-                                                             To="0" Duration="0:0:0.11" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="pressedFill" Storyboard.TargetProperty="Opacity"
-                                                             To="1" Duration="0:0:0.07" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="pressedFill" Storyboard.TargetProperty="Opacity"
-                                                             To="0" Duration="0:0:0.1" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="border" Property="Background" Value="{DynamicResource DisabledButtonBackground}" />
-                                <Setter Property="Foreground" Value="{DynamicResource DisabledButtonText}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="MetricIconFrame" TargetType="Border">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="CornerRadius" Value="9" />
-            <Setter Property="Background" Value="{DynamicResource WarningBadgeBackground}" />
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="TransactionSegmentButton" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource TextGray}" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="13,8" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="segment" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="segment" Property="Background" Value="Transparent" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextDark}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="segment" Property="Background" Value="{StaticResource PrimaryRed}" />
-                                <Setter Property="Foreground" Value="White" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="segment" Property="BorderBrush" Value="{DynamicResource AccentText}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.55" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="FollowUpRow" TargetType="Border" BasedOn="{StaticResource ListRow}">
-            <Setter Property="Padding" Value="13,11" />
-            <Setter Property="Margin" Value="0,6,0,5" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource PrimaryRedLight}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentText}" />
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="border" Value="{DynamicResource ActionButtonPressedBackground}" Property="Border.Background" />
                 </Trigger>
-                <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentText}" />
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter TargetName="border" Value="{DynamicResource DisabledButtonBackground}" Property="Border.Background" />
+                  <Setter Value="{DynamicResource DisabledButtonText}" Property="Foreground" />
                 </Trigger>
-            </Style.Triggers>
-        </Style>
-    </UserControl.Resources>
-
-    <ScrollViewer x:Name="DashboardScrollViewer" VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled" Padding="24,0,24,30">
-        <StackPanel x:Name="DashboardContent" MaxWidth="1600" Width="{Binding ViewportWidth, ElementName=DashboardScrollViewer}"
-                    HorizontalAlignment="Center" Margin="0,28,0,0">
-            <Grid x:Name="DashboardHeaderGrid" Margin="0,0,0,26">
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="DashboardWhiteActionButton" TargetType="{x:Type Button}">
+        <Setter Property="FrameworkElement.FocusVisualStyle" Value="{StaticResource ThemeFocusVisual}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextDark}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FrameworkElement.Cursor" Value="Hand" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type Button}">
+              <Border Name="border" Background="{DynamicResource SurfaceBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="14">
+                <Grid>
+                  <Border Name="hoverFill" Background="{DynamicResource ButtonHoverBackground}" CornerRadius="13" Opacity="0" IsHitTestVisible="False" />
+                  <ContentPresenter Margin="{TemplateBinding Control.Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Control.Foreground}" />
+                </Grid>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="UIElement.IsMouseOver" Value="True">
+                  <TriggerBase.EnterActions>
+                    <BeginStoryboard>
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="hoverFill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14" />
+                      </Storyboard>
+                    </BeginStoryboard>
+                  </TriggerBase.EnterActions>
+                  <TriggerBase.ExitActions>
+                    <BeginStoryboard>
+                      <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="hoverFill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.11" />
+                      </Storyboard>
+                    </BeginStoryboard>
+                  </TriggerBase.ExitActions>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="border" Value="{DynamicResource SubtleBackground}" Property="Border.Background" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter TargetName="border" Value="{DynamicResource DisabledButtonBackground}" Property="Border.Background" />
+                  <Setter Value="{DynamicResource DisabledButtonText}" Property="Foreground" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="MetricIconFrame" TargetType="{x:Type Border}">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Border.CornerRadius" Value="9" />
+        <Setter Property="Background" Value="{DynamicResource WarningBadgeBackground}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style x:Key="TransactionSegmentButton" TargetType="{x:Type ToggleButton}">
+        <Setter Property="Background" Value="#00FFFFFF" />
+        <Setter Property="Foreground" Value="{DynamicResource TextGray}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="13,8" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FrameworkElement.Cursor" Value="Hand" />
+        <Setter Property="FrameworkElement.FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="BorderBrush" Value="#00FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type ToggleButton}">
+              <Border Name="segment" Background="{TemplateBinding Control.Background}" BorderBrush="{TemplateBinding Control.BorderBrush}" BorderThickness="{TemplateBinding Control.BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Control.Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Control.Foreground}" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="UIElement.IsMouseOver" Value="True">
+                  <Setter TargetName="segment" Property="Border.Background" Value="#00FFFFFF" />
+                  <Setter Value="{DynamicResource TextDark}" Property="Foreground" />
+                </Trigger>
+                <Trigger Property="ToggleButton.IsChecked" Value="True">
+                  <Setter TargetName="segment" Property="Border.Background" Value="{StaticResource PrimaryRed}" />
+                  <Setter Property="Foreground" Value="#FFFFFFFF" />
+                </Trigger>
+                <Trigger Property="UIElement.IsKeyboardFocused" Value="True">
+                  <Setter TargetName="segment" Value="{DynamicResource AccentText}" Property="Border.BorderBrush" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter Property="UIElement.Opacity" Value="0.55" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="FollowUpRow" TargetType="{x:Type Border}" BasedOn="{StaticResource ListRow}">
+        <Setter Property="Border.Padding" Value="13,11" />
+        <Setter Property="Margin" Value="0,6,0,5" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+        <Style.Triggers>
+          <Trigger Property="UIElement.IsMouseOver" Value="True">
+            <Setter Property="Background" Value="{DynamicResource PrimaryRedLight}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentText}" />
+          </Trigger>
+          <Trigger Property="UIElement.IsKeyboardFocusWithin" Value="True">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentText}" />
+          </Trigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="AdminClassOverviewButton" TargetType="{x:Type Button}">
+        <Setter Property="FrameworkElement.FocusVisualStyle" Value="{StaticResource ThemeFocusVisual}" />
+        <Setter Property="FrameworkElement.Cursor" Value="Hand" />
+        <Setter Property="Padding" Value="17" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type Button}">
+              <Border Name="ClassCard" Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="13" Padding="{TemplateBinding Control.Padding}">
+                <Grid ClipToBounds="True">
+                  <Grid IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                  </Grid>
+                  <ContentPresenter />
+                </Grid>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="UIElement.IsMouseOver" Value="True">
+                  <Setter TargetName="ClassCard" Value="{DynamicResource AccentText}" Property="Border.BorderBrush" />
+                  <Setter TargetName="ClassCard" Value="{DynamicResource ElevatedCardBackground}" Property="Border.Background" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="ClassCard" Property="UIElement.Opacity" Value="0.86" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter TargetName="ClassCard" Property="UIElement.Opacity" Value="0.55" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ResourceDictionary>
+  </FrameworkElement.Resources>
+  <ScrollViewer Name="DashboardScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,0,24,30">
+    <StackPanel Name="DashboardContent" MaxWidth="1600" HorizontalAlignment="Center" Margin="0,28,0,0" Width="{Binding ViewportWidth, ElementName=DashboardScrollViewer}">
+      <Grid Name="DashboardHeaderGrid" Margin="0,0,0,26">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Name="DashboardIntro" VerticalAlignment="Center">
+          <TextBlock Name="TitleText" Text="Ringkasan Keuangan Kas" FontSize="29" FontWeight="Medium" Foreground="{DynamicResource TextDark}" />
+        </StackPanel>
+        <WrapPanel Name="HeaderActions" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+          <Button Name="TambahSiswaButton" Content="+ Tambah siswa" Style="{StaticResource DashboardThemeActionButton}" FontSize="13" Padding="15,10" Margin="0,0,8,0" Click="TambahSiswaButton_Click" />
+          <Button Name="BuatTagihanButton" Content="Buat tagihan" Style="{StaticResource DashboardWhiteActionButton}" FontSize="13" Padding="15,10" Margin="0,0,8,0" Click="BuatTagihanButton_Click" />
+          <Button Name="TarikKasButton" Content="Tarik kas" Style="{StaticResource PrimaryButton}" FontSize="13" Padding="15,10" Margin="0,0,8,0" Click="TarikKasButton_Click" />
+          <Button Name="ExportButton" Content="Ekspor Excel" Style="{StaticResource ExportActionButton}" FontSize="13" Padding="15,10" ToolTip="Ekspor ringkasan, arus kas, dan transaksi dashboard" Click="ExportButton_Click" />
+        </WrapPanel>
+      </Grid>
+      <StackPanel Name="AdminOverviewPanel" Visibility="Collapsed">
+        <Grid Margin="0,0,0,20">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Border Grid.Column="0" Style="{StaticResource MetricCard}" Height="132">
+            <Grid Margin="-20" ClipToBounds="True">
+              <Grid IsHitTestVisible="False">
                 <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+              </Grid>
+              <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource IncomeColor}" CornerRadius="0,0,14,14" />
+              <StackPanel Margin="20" VerticalAlignment="Center">
+                <TextBlock Text="KELAS TERDAFTAR" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}" />
+                <TextBlock Name="AdminClassCountText" Text="0" FontSize="27" FontWeight="SemiBold" Margin="0,8,0,0" Foreground="{DynamicResource TextDark}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Grid.Column="2" Style="{StaticResource MetricCard}" Height="132">
+            <Grid Margin="-20" ClipToBounds="True">
+              <Grid IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+              </Grid>
+              <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource IncomeColor}" CornerRadius="0,0,14,14" />
+              <StackPanel Margin="20" VerticalAlignment="Center">
+                <TextBlock Text="SISWA TERDAFTAR" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}" />
+                <TextBlock Name="AdminStudentCountText" Text="0" FontSize="27" FontWeight="SemiBold" Margin="0,8,0,0" Foreground="{DynamicResource TextDark}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Grid.Column="4" Style="{StaticResource MetricCard}" Height="132">
+            <Grid Margin="-20" ClipToBounds="True">
+              <Grid IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+              </Grid>
+              <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource IncomeColor}" CornerRadius="0,0,14,14" />
+              <StackPanel Margin="20" VerticalAlignment="Center">
+                <TextBlock Text="TOTAL KAS SEMUA KELAS" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}" />
+                <TextBlock Name="AdminCashTotalText" Text="Rp 0" FontSize="27" FontWeight="SemiBold" Margin="0,8,0,0" Foreground="{DynamicResource IncomeColor}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+        <Border Style="{StaticResource PanelCard}" Padding="20">
+          <StackPanel>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel>
+                <TextBlock Text="Pilih kelas" FontSize="20" FontWeight="Medium" Foreground="{DynamicResource TextDark}" />
+                <TextBlock Text="Buka dashboard dan data untuk kelas yang dipilih." FontSize="11" Foreground="{DynamicResource TextGray}" Margin="0,4,0,0" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="+ Tambah kelas" Style="{StaticResource DashboardThemeActionButton}"
+                      FontSize="12" Padding="14,9" VerticalAlignment="Center"
+                      Click="TambahKelasButton_Click" />
+            </Grid>
+            <ItemsControl Name="AdminClassItems" Margin="0,17,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Style="{StaticResource AdminClassOverviewButton}" Width="300" MinHeight="158" Margin="0,0,12,12" Tag="{Binding ClassId}" Click="AdminClassButton_Click">
+                    <StackPanel>
+                      <TextBlock FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextDark}" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                      <TextBlock FontSize="11" Foreground="{DynamicResource TextGray}" Margin="0,4,0,0" Text="{Binding AcademicYear, StringFormat=Tahun ajaran {0}}" />
+                      <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                          <TextBlock Text="SISWA" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}" />
+                          <TextBlock FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextDark}" Margin="0,3,0,0" Text="{Binding StudentCountText}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                          <TextBlock Text="SALDO KAS" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}" TextAlignment="Right" />
+                          <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource IncomeColor}" Margin="0,3,0,0" TextAlignment="Right" Text="{Binding CashBalanceText}" />
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Name="AdminNoClassesText" Text="Belum ada kelas terdaftar." FontSize="12" Foreground="{DynamicResource TextGray}" Margin="0,12,0,4" Visibility="Collapsed" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <StackPanel Name="ClassDashboardPanel">
+        <Grid Name="SummaryCardsGrid" HorizontalAlignment="Stretch" Margin="0,0,0,20" Width="{Binding ActualWidth, ElementName=DashboardContent}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Border Name="BalanceCard" Grid.Column="0" Style="{StaticResource MetricCard}" VerticalAlignment="Top">
+            <Grid Margin="-20" ClipToBounds="True">
+              <Border IsHitTestVisible="False" CornerRadius="20" Background="{StaticResource BalanceHeroGradient}" />
+              <StackPanel Margin="20">
+                <Grid>
+                  <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel x:Name="DashboardIntro" VerticalAlignment="Center">
-                    <TextBlock x:Name="TitleText" Text="Ringkasan Keuangan Kas" FontSize="29" FontWeight="Medium"
-                               Foreground="{DynamicResource TextDark}" />
-                </StackPanel>
-                <WrapPanel x:Name="HeaderActions" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <Button x:Name="TambahSiswaButton" Content="+ Tambah siswa" Style="{StaticResource DashboardThemeActionButton}"
-                            FontSize="13" Padding="15,10" Margin="0,0,8,0" Click="TambahSiswaButton_Click" />
-                    <Button x:Name="BuatTagihanButton" Content="Buat tagihan" Style="{StaticResource DashboardWhiteActionButton}"
-                            FontSize="13" Padding="15,10" Margin="0,0,8,0" Click="BuatTagihanButton_Click" />
-                    <Button x:Name="TarikKasButton" Content="Tarik kas" Style="{StaticResource PrimaryButton}"
-                            FontSize="13" Padding="15,10" Click="TarikKasButton_Click" />
-                </WrapPanel>
-            </Grid>
-
-            <Grid x:Name="SummaryCardsGrid" Width="{Binding ActualWidth, ElementName=DashboardContent}"
-                  HorizontalAlignment="Stretch" Margin="0,0,0,20">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Border x:Name="BalanceCard" Grid.Column="0" Style="{StaticResource MetricCard}" VerticalAlignment="Top">
-                    <Grid Margin="-20" ClipToBounds="True">
-                        <Grid IsHitTestVisible="False">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Column="1" CornerRadius="14" Background="{DynamicResource CashFlowIncomeFill}"
-                                    Opacity="0.55">
-                                <Border.OpacityMask>
-                                    <StaticResource ResourceKey="TopMetricFadeMask" />
-                                </Border.OpacityMask>
-                            </Border>
-                        </Grid>
-                        <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource IncomeColor}"
-                                CornerRadius="0,0,14,14" />
-                        <StackPanel Margin="20">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="SALDO KAS TERSEDIA" FontSize="10" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
-                            <Border Grid.Column="1" Style="{StaticResource MetricIconFrame}"
-                                    Background="{DynamicResource CashFlowIncomeFill}">
-                                <Path Data="M3,7 C3,5.9 3.9,5 5,5 L19,5 C20.1,5 21,5.9 21,7 L21,18 C21,19.1 20.1,20 19,20 L5,20 C3.9,20 3,19.1 3,18 Z M3,9 L21,9 M16,14 L18,14"
-                                      Stroke="{DynamicResource IncomeColor}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Fill="Transparent" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                        <TextBlock x:Name="SaldoText" Text="Rp 0" FontSize="26" FontWeight="SemiBold"
-                                   Margin="0,12,0,0" Foreground="{DynamicResource TextDark}" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-                <Border x:Name="StudentCountCard" Grid.Column="2" Style="{StaticResource MetricCard}" VerticalAlignment="Top">
-                    <Grid Margin="-20" ClipToBounds="True">
-                        <Grid IsHitTestVisible="False">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Column="1" CornerRadius="14" Background="{DynamicResource CashFlowIncomeFill}"
-                                    Opacity="0.55">
-                                <Border.OpacityMask>
-                                    <StaticResource ResourceKey="TopMetricFadeMask" />
-                                </Border.OpacityMask>
-                            </Border>
-                        </Grid>
-                        <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource IncomeColor}"
-                                CornerRadius="0,0,14,14" />
-                        <StackPanel Margin="20">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="TOTAL SISWA AKTIF" FontSize="10" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
-                            <Border Grid.Column="1" Style="{StaticResource MetricIconFrame}" Background="{DynamicResource CashFlowIncomeFill}">
-                                <Path Data="M12,12 C14.2,12 16,10.2 16,8 C16,5.8 14.2,4 12,4 C9.8,4 8,5.8 8,8 C8,10.2 9.8,12 12,12 Z M4,20 C4,16.7 7.6,14 12,14 C16.4,14 20,16.7 20,20 M18,5 C19.7,5.5 21,7.1 21,9 C21,10.8 19.8,12.3 18.2,12.9 M18,15 C20.4,15.7 22,17.5 22,20"
-                                      Stroke="{DynamicResource IncomeColor}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Fill="Transparent" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                        <TextBlock x:Name="TotalSiswaText" Text="0" FontSize="26" FontWeight="SemiBold"
-                                   Margin="0,12,0,0" Foreground="{DynamicResource TextDark}" />
-                        <TextBlock x:Name="WeeklyPaymentSummaryText" Text="Belum ada tagihan minggu ini" FontSize="11"
-                                   Foreground="{DynamicResource TextGray}" TextTrimming="CharacterEllipsis"
-                                   Margin="0,4,0,0" />
-                        <Border x:Name="WeeklyPaymentProgressTrack" Height="8" CornerRadius="4"
-                                Background="{DynamicResource SubtleBackground}" Margin="0,5,0,0" ClipToBounds="True">
-                            <Border x:Name="WeeklyPaidProgressFill" Background="{DynamicResource StatusGreen}"
-                                    CornerRadius="4" HorizontalAlignment="Stretch" RenderTransformOrigin="0,0.5">
-                                <Border.RenderTransform>
-                                    <ScaleTransform ScaleX="0" ScaleY="1" />
-                                </Border.RenderTransform>
-                            </Border>
-                        </Border>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-                <Border x:Name="UnpaidCountCard" Grid.Column="4" Style="{StaticResource MetricCard}" VerticalAlignment="Top">
-                    <Grid Margin="-20" ClipToBounds="True">
-                        <Grid IsHitTestVisible="False">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Column="1" CornerRadius="14" Background="{DynamicResource StatusRed}"
-                                    Opacity="0.08">
-                                <Border.OpacityMask>
-                                    <StaticResource ResourceKey="TopMetricFadeMask" />
-                                </Border.OpacityMask>
-                            </Border>
-                        </Grid>
-                        <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource StatusRed}"
-                                CornerRadius="0,0,14,14" />
-                        <StackPanel Margin="20">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="TAGIHAN BELUM LUNAS" FontSize="10" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
-                            <Border Grid.Column="1" Style="{StaticResource MetricIconFrame}" Background="{DynamicResource WarningBadgeBackground}">
-                                <Path Data="M12,3 L22,20 L2,20 Z M12,9 L12,14 M12,17 L12,17.1"
-                                      Stroke="{DynamicResource WarningBadgeForeground}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Fill="Transparent" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                        <TextBlock x:Name="BelumLunasText" Text="Rp 0" FontSize="26" FontWeight="SemiBold"
-                                   Margin="0,12,0,3" Foreground="{DynamicResource StatusRed}" />
-                        <TextBlock x:Name="UnpaidCaptionText" Text="Sisa pembayaran siswa" FontSize="11" Foreground="{DynamicResource TextGray}" />
-                    </StackPanel>
-                    </Grid>
-                </Border>
-                <Border x:Name="ExpenseCard" Grid.Column="6" Style="{StaticResource MetricCard}" VerticalAlignment="Top">
-                    <Grid Margin="-20" ClipToBounds="True">
-                        <Grid IsHitTestVisible="False">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Grid.Column="1" CornerRadius="14" Background="{DynamicResource StatusRed}"
-                                    Opacity="0.08">
-                                <Border.OpacityMask>
-                                    <StaticResource ResourceKey="TopMetricFadeMask" />
-                                </Border.OpacityMask>
-                            </Border>
-                        </Grid>
-                        <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource StatusRed}"
-                                CornerRadius="0,0,14,14" />
-                        <StackPanel Margin="20">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="PENGELUARAN BULAN INI" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}"
-                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            <Border Grid.Column="1" Style="{StaticResource MetricIconFrame}" Background="{DynamicResource WarningBadgeBackground}">
-                                <Path Data="M6,3 L18,3 L18,21 L12,17 L6,21 Z M9,8 L15,8 M9,12 L15,12"
-                                      Stroke="{DynamicResource StatusRed}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Fill="Transparent" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                        <TextBlock x:Name="ExpenseMonthText" Text="Rp 0" FontSize="26" FontWeight="SemiBold"
-                                   Margin="0,12,0,3" Foreground="{DynamicResource TextDark}" />
-                        <TextBlock x:Name="ExpenseTransactionCountText" Text="0 transaksi bulan ini" FontSize="11" Foreground="{DynamicResource TextGray}" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-            </Grid>
-
-            <Grid x:Name="AnalyticsGrid" Margin="0,0,0,18">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2.1*" />
-                    <ColumnDefinition Width="18" />
-                    <ColumnDefinition Width="1*" />
-                </Grid.ColumnDefinitions>
-                <Border x:Name="CashFlowCard" Grid.Column="0" Style="{StaticResource PanelCard}" Padding="22,20">
-                    <StackPanel>
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="Arus kas" FontSize="19" FontWeight="Medium" Foreground="{DynamicResource TextDark}" />
-                                <TextBlock x:Name="CashFlowSubtitleText" Text="Pemasukan dan pengeluaran, 6 minggu terakhir" FontSize="11"
-                                           Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" />
-                            </StackPanel>
-                            <ComboBox x:Name="CashFlowPeriodCombo" Grid.Column="1" Width="128" Height="36" FontSize="11"
-                                      Padding="14,4,28,4" Style="{StaticResource RoundedComboBox}" SelectedIndex="0"
-                                      SelectionChanged="CashFlowPeriodCombo_SelectionChanged" VerticalAlignment="Center">
-                                <ComboBoxItem Content="6 minggu" Tag="Weeks" />
-                                <ComboBoxItem Content="6 bulan" Tag="Months" />
-                                <ComboBoxItem Content="1 tahun" Tag="Year" />
-                            </ComboBox>
-                        </Grid>
-                        <Grid Height="280">
-                            <Canvas x:Name="CashFlowCanvas" Background="Transparent"
-                                    SizeChanged="CashFlowCanvas_SizeChanged"
-                                    MouseMove="CashFlowCanvas_MouseMove" MouseLeave="CashFlowCanvas_MouseLeave">
-                                <Line x:Name="CashFlowHoverLine" Stroke="{DynamicResource TextGray}" StrokeThickness="1"
-                                      StrokeDashArray="3,2" Opacity="0.8" Visibility="Collapsed" IsHitTestVisible="False" />
-                                <Border x:Name="CashFlowPointTooltip" Canvas.Left="0" Canvas.Top="0" Panel.ZIndex="100"
-                                        Background="{DynamicResource ElevatedCardBackground}" BorderBrush="{DynamicResource BorderColor}"
-                                        BorderThickness="1" CornerRadius="8" Padding="11,8" MaxWidth="240"
-                                        Visibility="Collapsed" IsHitTestVisible="False">
-                                    <StackPanel MinWidth="132">
-                                        <TextBlock x:Name="CashFlowPointLabel" FontSize="10" FontWeight="Medium"
-                                                   Foreground="{DynamicResource TextDark}" />
-                                        <TextBlock x:Name="CashFlowPointIncome" FontSize="10"
-                                                   Foreground="{DynamicResource CashFlowPrimaryColor}" Margin="0,5,0,0" />
-                                        <TextBlock x:Name="CashFlowPointExpense" FontSize="10"
-                                                   Foreground="{DynamicResource CashFlowSecondaryColor}" Margin="0,2,0,0" />
-                                    </StackPanel>
-                                </Border>
-                            </Canvas>
-                            <TextBlock x:Name="CashFlowEmptyText" Text="Belum ada transaksi kas dalam 6 minggu terakhir."
-                                       Foreground="{DynamicResource TextGray}" FontSize="12" HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="270" TextAlignment="Center"
-                                       Visibility="Collapsed" />
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,5,0,0">
-                            <Ellipse Width="8" Height="8" Fill="{DynamicResource CashFlowPrimaryColor}" VerticalAlignment="Center" Margin="0,0,7,0" />
-                            <TextBlock Text="Pemasukan" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="0,0,20,0" />
-                            <Ellipse Width="8" Height="8" Fill="{DynamicResource CashFlowSecondaryColor}" VerticalAlignment="Center" Margin="0,0,7,0" />
-                            <TextBlock Text="Pengeluaran" FontSize="12" Foreground="{DynamicResource TextGray}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <Grid x:Name="RightRail" Grid.Column="2">
-                    <Border x:Name="StudentsCard" Style="{StaticResource PanelCard}" Padding="20,18">
-                        <StackPanel>
-                            <Grid Margin="0,0,0,10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock Text="Perlu perhatian" FontSize="19" FontWeight="Medium"
-                                               Foreground="{DynamicResource TextDark}" />
-                                    <TextBlock Text="Siswa dengan pembayaran mingguan yang belum lunas" FontSize="11"
-                                               Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" TextWrapping="Wrap" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,0,0,0">
-                                    <Border Background="{DynamicResource ElevatedCardBackground}" CornerRadius="9" Padding="9,4"
-                                            Margin="0,0,5,0">
-                                        <TextBlock x:Name="TotalStudentCountBadgeText" Text="0 Siswa" FontSize="10"
-                                                   Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
-                                    </Border>
-                                    <Border Background="{DynamicResource WarningBadgeBackground}" CornerRadius="9" Padding="9,4">
-                                        <TextBlock x:Name="AttentionStudentCountText" Text="0 Belum Lunas" FontSize="10"
-                                                   Foreground="{DynamicResource WarningBadgeForeground}" VerticalAlignment="Center" />
-                                    </Border>
-                                </StackPanel>
-                            </Grid>
-                            <ItemsControl x:Name="SiswaItems">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource FollowUpRow}" Cursor="Hand" Focusable="True"
-                                                KeyboardNavigation.IsTabStop="True" MouseLeftButtonUp="SiswaRow_Click"
-                                                KeyDown="SiswaRow_KeyDown" Tag="{Binding}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource TextDark}" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Nis, StringFormat='NIS {0}'}" FontSize="11" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                                    <TextBlock Text="{Binding OutstandingText}" FontSize="12" Foreground="{DynamicResource StatusRed}" TextAlignment="Right" />
-                                                    <TextBlock Text="{Binding FollowUpLabel}" FontSize="10" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" TextAlignment="Right" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock x:Name="NoSiswaText" Text="Semua siswa sudah melunasi tagihan mereka."
-                                       Foreground="{DynamicResource TextGray}" FontSize="11" TextWrapping="Wrap" Visibility="Collapsed" />
-                            <Button x:Name="LihatSiswaButton" Content="Lihat semua siswa  →" HorizontalAlignment="Right"
-                                    Padding="8,5" BorderThickness="0" Margin="0,10,0,0"
-                                    Style="{StaticResource SmallThemeActionLinkButton}" Click="LihatSiswaButton_Click" />
-                        </StackPanel>
-                    </Border>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="SALDO KAS TERSEDIA" FontSize="10" FontWeight="SemiBold" Foreground="#FFF4F4F5" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Style="{StaticResource MetricIconFrame}" Background="#26FFFFFF">
+                    <Path Data="M3,7 C3,5.9 3.9,5 5,5 L19,5 C20.1,5 21,5.9 21,7 L21,18 C21,19.1 20.1,20 19,20 L5,20 C3.9,20 3,19.1 3,18 Z M3,9 L21,9 M16,14 L18,14" Stroke="#FFFFFFFF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="#00FFFFFF" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
                 </Grid>
+                <TextBlock Name="SaldoText" Text="Rp 0" FontSize="26" FontWeight="SemiBold" Margin="0,12,0,0" Foreground="#FFFFFFFF" />
+              </StackPanel>
             </Grid>
-
-            <Border x:Name="RecentTransactionsCard" Style="{StaticResource PanelCard}" Padding="22,20">
+          </Border>
+          <Border Name="StudentCountCard" Grid.Column="2" Style="{StaticResource MetricCard}" VerticalAlignment="Top">
+            <Grid Margin="-20" ClipToBounds="True">
+              <Grid IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+              </Grid>
+              <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource IncomeColor}" CornerRadius="0,0,14,14" />
+              <StackPanel Margin="20">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="TOTAL SISWA AKTIF" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Style="{StaticResource MetricIconFrame}" Background="{DynamicResource CashFlowIncomeFill}">
+                    <Path Data="M12,12 C14.2,12 16,10.2 16,8 C16,5.8 14.2,4 12,4 C9.8,4 8,5.8 8,8 C8,10.2 9.8,12 12,12 M4,20 C4,16.7 7.6,14 12,14 C16.4,14 20,16.7 20,20 M18,5 C19.7,5.5 21,7.1 21,9 C21,10.8 19.8,12.3 18.2,12.9 M18,15 C20.4,15.7 22,17.5 22,20" Stroke="{DynamicResource IncomeColor}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="#00FFFFFF" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                </Grid>
+                <TextBlock Name="TotalSiswaText" Text="0" FontSize="26" FontWeight="SemiBold" Margin="0,12,0,0" Foreground="{DynamicResource TextDark}" />
+                <TextBlock Name="WeeklyPaymentSummaryText" Text="Belum ada tagihan minggu ini" FontSize="11" Foreground="{DynamicResource TextGray}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                <Border Name="WeeklyPaymentProgressTrack" Height="8" CornerRadius="4" Background="{DynamicResource SubtleBackground}" Margin="0,5,0,0" ClipToBounds="True">
+                  <Border Name="WeeklyPaidProgressFill" Background="{DynamicResource StatusGreen}" CornerRadius="4" HorizontalAlignment="Stretch" RenderTransformOrigin="0,0.5">
+                    <UIElement.RenderTransform>
+                      <ScaleTransform ScaleX="0" ScaleY="1" />
+                    </UIElement.RenderTransform>
+                  </Border>
+                </Border>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Name="UnpaidCountCard" Grid.Column="4" Style="{StaticResource MetricCard}" VerticalAlignment="Top">
+            <Grid Margin="-20" ClipToBounds="True">
+              <Grid IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+              </Grid>
+              <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource StatusRed}" CornerRadius="0,0,14,14" />
+              <StackPanel Margin="20">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="TAGIHAN BELUM LUNAS" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Style="{StaticResource MetricIconFrame}" Background="{DynamicResource WarningBadgeBackground}">
+                    <Path Data="M12,3 L22,20 L2,20 Z M12,9 L12,14 M12,17 L12,17.1" Stroke="{DynamicResource WarningBadgeForeground}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="#00FFFFFF" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                </Grid>
+                <TextBlock Name="BelumLunasText" Text="Rp 0" FontSize="26" FontWeight="SemiBold" Margin="0,12,0,3" Foreground="{DynamicResource StatusRed}" />
+                <TextBlock Name="UnpaidCaptionText" Text="Sisa pembayaran siswa" FontSize="11" Foreground="{DynamicResource TextGray}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Name="ExpenseCard" Grid.Column="6" Style="{StaticResource MetricCard}" VerticalAlignment="Top">
+            <Grid Margin="-20" ClipToBounds="True">
+              <Grid IsHitTestVisible="False">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+              </Grid>
+              <Border Height="3" VerticalAlignment="Bottom" Background="{DynamicResource StatusRed}" CornerRadius="0,0,14,14" />
+              <StackPanel Margin="20">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="PENGELUARAN BULAN INI" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextGray}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Style="{StaticResource MetricIconFrame}" Background="{DynamicResource WarningBadgeBackground}">
+                    <Path Data="M6,3 L18,3 L18,21 L12,17 L6,21 Z M9,8 L15,8 M9,12 L15,12" Stroke="{DynamicResource StatusRed}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="#00FFFFFF" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                </Grid>
+                <TextBlock Name="ExpenseMonthText" Text="Rp 0" FontSize="26" FontWeight="SemiBold" Margin="0,12,0,3" Foreground="{DynamicResource TextDark}" />
+                <TextBlock Name="ExpenseTransactionCountText" Text="0 transaksi bulan ini" FontSize="11" Foreground="{DynamicResource TextGray}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+        <Grid Name="AnalyticsGrid" Margin="0,0,0,18">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2.1*" />
+            <ColumnDefinition Width="18" />
+            <ColumnDefinition Width="1*" />
+          </Grid.ColumnDefinitions>
+          <Border Name="CashFlowCard" Grid.Column="0" Style="{StaticResource PanelCard}" Padding="22,20">
+            <StackPanel>
+              <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <Grid Margin="0,0,0,14">
-                        <Grid.ColumnDefinitions>
+                  <TextBlock Text="Arus kas" FontSize="19" FontWeight="Medium" Foreground="{DynamicResource TextDark}" />
+                  <TextBlock Name="CashFlowSubtitleText" Text="Pemasukan dan pengeluaran, 6 minggu terakhir" FontSize="11" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" />
+                </StackPanel>
+                <ComboBox Name="CashFlowPeriodCombo" Grid.Column="1" Width="128" Height="36" FontSize="11" Padding="14,4,28,4" Style="{StaticResource RoundedComboBox}" SelectedIndex="0" VerticalAlignment="Center" SelectionChanged="CashFlowPeriodCombo_SelectionChanged">
+                  <ComboBoxItem Content="6 minggu" Tag="Weeks" />
+                  <ComboBoxItem Content="6 bulan" Tag="Months" />
+                  <ComboBoxItem Content="1 tahun" Tag="Year" />
+                </ComboBox>
+              </Grid>
+              <Grid Height="280">
+                <Canvas Name="CashFlowCanvas" Background="#00FFFFFF" SizeChanged="CashFlowCanvas_SizeChanged" MouseMove="CashFlowCanvas_MouseMove" MouseLeave="CashFlowCanvas_MouseLeave">
+                  <Line Name="CashFlowHoverLine" Stroke="{DynamicResource TextGray}" StrokeThickness="1" StrokeDashArray="3,2" Opacity="0.8" Visibility="Collapsed" IsHitTestVisible="False" />
+                  <Border Name="CashFlowPointTooltip" Canvas.Left="0" Canvas.Top="0" Panel.ZIndex="100" Background="{DynamicResource ElevatedCardBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="11,8" MaxWidth="240" Visibility="Collapsed" IsHitTestVisible="False">
+                    <StackPanel MinWidth="132">
+                      <TextBlock Name="CashFlowPointLabel" FontSize="10" FontWeight="Medium" Foreground="{DynamicResource TextDark}" />
+                      <TextBlock Name="CashFlowPointIncome" FontSize="10" Foreground="{DynamicResource CashFlowPrimaryColor}" Margin="0,5,0,0" />
+                      <TextBlock Name="CashFlowPointExpense" FontSize="10" Foreground="{DynamicResource CashFlowSecondaryColor}" Margin="0,2,0,0" />
+                    </StackPanel>
+                  </Border>
+                </Canvas>
+                <TextBlock Name="CashFlowEmptyText" Text="Belum ada transaksi kas dalam 6 minggu terakhir." Foreground="{DynamicResource TextGray}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="270" TextAlignment="Center" Visibility="Collapsed" />
+              </Grid>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,5,0,0">
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource CashFlowPrimaryColor}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                <TextBlock Text="Pemasukan" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="0,0,20,0" />
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource CashFlowSecondaryColor}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                <TextBlock Text="Pengeluaran" FontSize="12" Foreground="{DynamicResource TextGray}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Grid Name="RightRail" Column="2">
+            <Border Name="StudentsCard" Style="{StaticResource PanelCard}" Padding="20,18">
+              <StackPanel>
+                <Grid Margin="0,0,0,10">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="Perlu perhatian" FontSize="19" FontWeight="Medium" Foreground="{DynamicResource TextDark}" />
+                    <TextBlock Text="Siswa dengan pembayaran mingguan yang belum lunas" FontSize="11" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,0,0,0">
+                    <Border Background="{DynamicResource ElevatedCardBackground}" CornerRadius="9" Padding="9,4" Margin="0,0,5,0">
+                      <TextBlock Name="TotalStudentCountBadgeText" Text="0 Siswa" FontSize="10" Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
+                    </Border>
+                    <Border Background="{DynamicResource WarningBadgeBackground}" CornerRadius="9" Padding="9,4">
+                      <TextBlock Name="AttentionStudentCountText" Text="0 Belum Lunas" FontSize="10" Foreground="{DynamicResource WarningBadgeForeground}" VerticalAlignment="Center" />
+                    </Border>
+                  </StackPanel>
+                </Grid>
+                <ItemsControl Name="SiswaItems">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Style="{StaticResource FollowUpRow}" Cursor="Hand" Focusable="True" KeyboardNavigation.IsTabStop="True" Tag="{Binding}" MouseLeftButtonUp="SiswaRow_Click" KeyDown="SiswaRow_KeyDown">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Transaksi terbaru" FontSize="19" FontWeight="Medium"
-                                       Foreground="{DynamicResource TextDark}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Background="{DynamicResource SubtleBackground}" CornerRadius="9" Padding="3">
-                                <StackPanel Orientation="Horizontal">
-                                    <ToggleButton x:Name="AllTransactionsFilter" Content="Semua" Tag="All" IsChecked="True"
-                                                  Style="{StaticResource TransactionSegmentButton}" Click="TransactionTypeFilter_Click" />
-                                    <ToggleButton x:Name="IncomeTransactionsFilter" Content="Pemasukan" Tag="Masuk"
-                                                  Style="{StaticResource TransactionSegmentButton}" Click="TransactionTypeFilter_Click" />
-                                    <ToggleButton x:Name="ExpenseTransactionsFilter" Content="Pengeluaran" Tag="Keluar"
-                                                  Style="{StaticResource TransactionSegmentButton}" Click="TransactionTypeFilter_Click" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid Margin="0,0,0,7">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="116" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="112" />
-                            <ColumnDefinition Width="150" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="TANGGAL &amp; JAM" Style="{StaticResource TableHeaderText}" />
-                        <TextBlock Grid.Column="1" Text="KETERANGAN" Style="{StaticResource TableHeaderText}" />
-                        <TextBlock Grid.Column="2" Text="JENIS" Style="{StaticResource TableHeaderText}" />
-                        <TextBlock Grid.Column="3" Text="JUMLAH" Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
-                    </Grid>
-                    <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,0,0,5" />
-
-                    <ItemsControl x:Name="TransaksiItems">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid MinHeight="58">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="116" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="112" />
-                                        <ColumnDefinition Width="150" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding DateText}" FontSize="12" Foreground="{DynamicResource TextDark}" />
-                                        <TextBlock Text="{Binding TimeText}" FontSize="11" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                                        <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{DynamicResource TextDark}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding PaymentMethodText}" FontSize="10" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" />
-                                    </StackPanel>
-                                    <Border Grid.Column="2" Background="{Binding TypeBackground}" CornerRadius="7" Padding="8,4"
-                                            HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding TypeLabel}" FontSize="10" Foreground="{Binding TypeBrush}" />
-                                    </Border>
-                                    <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="12" Foreground="{Binding AmountBrush}"
-                                               TextAlignment="Right" VerticalAlignment="Center" />
-                                    <Border Grid.ColumnSpan="4" Height="1" Background="{DynamicResource BorderColor}"
-                                            VerticalAlignment="Bottom" Opacity="0.65" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock x:Name="NoTransaksiText" Text="Belum ada transaksi untuk jenis ini."
-                               Foreground="{DynamicResource TextGray}" FontSize="11" Margin="0,12,0,4" Visibility="Collapsed" />
-                    <Grid Margin="0,12,0,0">
-                        <TextBlock x:Name="TransactionCountText" Text="Menampilkan 0 transaksi" FontSize="10"
-                                   Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
-                        <Button x:Name="LihatSemuaButton" Content="Lihat semua transaksi  →" HorizontalAlignment="Right"
-                                BorderThickness="0" Style="{StaticResource SmallThemeActionLinkButton}"
-                                Click="LihatSemuaButton_Click" />
-                    </Grid>
-                </StackPanel>
+                          </Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="13" Foreground="{DynamicResource TextDark}" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                            <TextBlock FontSize="11" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" Text="{Binding Nis, StringFormat=NIS {0}}" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,0,0">
+                            <TextBlock FontSize="12" Foreground="{DynamicResource StatusRed}" TextAlignment="Right" Text="{Binding OutstandingText}" />
+                            <TextBlock FontSize="10" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" TextAlignment="Right" Text="{Binding FollowUpLabel}" />
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="NoSiswaText" Text="Semua siswa sudah melunasi tagihan mereka." Foreground="{DynamicResource TextGray}" FontSize="11" TextWrapping="Wrap" Visibility="Collapsed" />
+                <Button Name="LihatSiswaButton" Content="Lihat semua siswa  →" HorizontalAlignment="Right" Padding="8,5" BorderThickness="0" Margin="0,10,0,0" Style="{StaticResource SmallThemeActionLinkButton}" Click="LihatSiswaButton_Click" />
+              </StackPanel>
             </Border>
-        </StackPanel>
-    </ScrollViewer>
+          </Grid>
+        </Grid>
+        <Border Name="RecentTransactionsCard" Style="{StaticResource PanelCard}" Padding="22,20">
+          <StackPanel>
+            <Grid Margin="0,0,0,14">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Transaksi terbaru" FontSize="19" FontWeight="Medium" Foreground="{DynamicResource TextDark}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="{DynamicResource SubtleBackground}" CornerRadius="9" Padding="3">
+                  <StackPanel Orientation="Horizontal">
+                    <ToggleButton Name="AllTransactionsFilter" Content="Semua" Tag="All" IsChecked="True" Style="{StaticResource TransactionSegmentButton}" Click="TransactionTypeFilter_Click" />
+                    <ToggleButton Name="IncomeTransactionsFilter" Content="Pemasukan" Tag="Masuk" Style="{StaticResource TransactionSegmentButton}" Click="TransactionTypeFilter_Click" />
+                    <ToggleButton Name="ExpenseTransactionsFilter" Content="Pengeluaran" Tag="Keluar" Style="{StaticResource TransactionSegmentButton}" Click="TransactionTypeFilter_Click" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Grid>
+            <Border Style="{StaticResource FlatTableHeaderRow}" Margin="0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="108" />
+                  <ColumnDefinition Width="145" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="92" />
+                  <ColumnDefinition Width="126" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="TANGGAL &amp; WAKTU" Style="{StaticResource TableHeaderText}" />
+                <TextBlock Grid.Column="1" Text="TIPE" Style="{StaticResource TableHeaderText}" />
+                <TextBlock Grid.Column="2" Text="DESKRIPSI" Style="{StaticResource TableHeaderText}" />
+                <TextBlock Grid.Column="3" Text="METODE" Style="{StaticResource TableHeaderText}" />
+                <TextBlock Grid.Column="4" Text="JUMLAH" Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
+              </Grid>
+            </Border>
+            <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,0,0,7" />
+            <ItemsControl Name="TransaksiItems">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Style="{StaticResource TransactionHistoryRow}" Cursor="Hand" Focusable="True" KeyboardNavigation.IsTabStop="True" ToolTip="Klik untuk melihat detail transaksi" MouseLeftButtonUp="TransactionRow_Click" KeyDown="TransactionRow_KeyDown">
+                    <Grid MinHeight="52">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="108" />
+                        <ColumnDefinition Width="145" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="92" />
+                        <ColumnDefinition Width="126" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextDark}" Text="{Binding DateText}" />
+                        <TextBlock FontSize="10" Foreground="{DynamicResource TextGray}" Margin="0,3,0,0" Text="{Binding TimeText}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Margin="0,0,8,0" Fill="{Binding TypeBrush}" />
+                        <TextBlock FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding TypeLabel}" Foreground="{Binding TypeBrush}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextDark}" TextTrimming="CharacterEllipsis" Text="{Binding Description}" />
+                      </StackPanel>
+                      <Border Grid.Column="3" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{DynamicResource ElevatedCardBackground}" CornerRadius="6" Padding="8,4">
+                        <TextBlock FontSize="10" FontWeight="Medium" Foreground="{DynamicResource TextDark}" Text="{Binding PaymentMethodText}" />
+                      </Border>
+                      <TextBlock Grid.Column="4" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding AmountText}" Foreground="{Binding AmountBrush}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Name="NoTransaksiText" Text="Belum ada transaksi untuk jenis ini." Foreground="{DynamicResource TextGray}" FontSize="11" Margin="0,12,0,4" Visibility="Collapsed" />
+            <Grid Margin="0,12,0,0">
+              <TextBlock Name="TransactionCountText" Text="Menampilkan 0 transaksi" FontSize="10" Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
+              <Button Name="LihatSemuaButton" Content="Lihat semua transaksi  →" HorizontalAlignment="Right" BorderThickness="0" Style="{StaticResource SmallThemeActionLinkButton}" Click="LihatSemuaButton_Click" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

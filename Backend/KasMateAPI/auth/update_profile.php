@@ -6,7 +6,7 @@ require_once __DIR__ . '/../middleware/auth.php';
 try {
     $pdo = getDb();
     $user = requireAuth($pdo);
-    requireRole($user, ['bendahara', 'wali_kelas', 'walikelas']);
+    requireRole($user, ['admin', 'bendahara', 'wali_kelas', 'walikelas']);
 
     $input = readJsonInput();
     $currentPassword = (string) ($input['currentPassword'] ?? '');

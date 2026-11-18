@@ -21,8 +21,6 @@ namespace ClassFinance.Services
                 ? Min(currentWeek, MondayOf(schedule.EndsOn.Value))
                 : currentWeek;
 
-            // Keep out-of-range occurrences in the database as archived records so their
-            // payment history stays intact. If the start date moves back later, reuse them.
             bool hasChanges = false;
             var scheduleBills = store.TagihanList
                 .Where(bill => bill.WeeklyScheduleId == schedule.Id && bill.PeriodStart.HasValue)
@@ -82,7 +80,6 @@ namespace ClassFinance.Services
                 return created;
             }
 
-            // Apply any stored student credit to the oldest open balances, just as when a bill is created manually.
             var systemRecorder = new Bendahara { Name = "KasMate" };
             systemRecorder.ApplyStoredCreditForClass(kelasId, DateTime.Now);
 

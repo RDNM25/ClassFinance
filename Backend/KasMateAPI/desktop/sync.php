@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../helpers/response.php';
+require_once __DIR__ . '/../helpers/fcm.php';
 require_once __DIR__ . '/../middleware/auth.php';
 
 function rowsFor(array $input, string $table, string $kind): array
@@ -60,7 +61,7 @@ try {
     $pdo = getDb();
     $user = requireAuth($pdo);
     $role = strtolower((string) ($user['role'] ?? ''));
-    $isTreasurer = $role === 'bendahara';
+    $isTreasurer = in_array($role, ['admin', 'bendahara'], true);
     $isTeacher = in_array($role, ['wali_kelas', 'walikelas'], true);
     if (!$isTreasurer && !$isTeacher) {
         sendResponse(403, null, 'This account cannot save desktop data.');
@@ -93,6 +94,7 @@ try {
     }
 
     $pdo->beginTransaction();
+    $newNotifications = [];
 
     foreach ($studentUpserts as $row) {
         $statement = $pdo->prepare(
@@ -150,6 +152,10 @@ try {
         }
 
         foreach ($notificationUpserts as $row) {
+            $notificationId = (int) $row['id'];
+            $existingNotification = $pdo->prepare('SELECT 1 FROM notifications WHERE id = ? LIMIT 1');
+            $existingNotification->execute([$notificationId]);
+            $isNewNotification = $existingNotification->fetchColumn() === false;
             $statement = $pdo->prepare(
                 'INSERT INTO notifications (id, student_id, bill_id, title, message, is_read, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -158,10 +164,16 @@ try {
             $statement->execute([(int) $row['id'], (int) $row['studentId'], $row['billId'] ?? null,
                 (string) ($row['title'] ?? ''), (string) ($row['message'] ?? ''), !empty($row['isRead']) ? 1 : 0,
                 sqlDateTime($row['createdAt'] ?? null) ?? date('Y-m-d H:i:s')]);
+            if ($isNewNotification) {
+                $newNotifications[] = [
+                    'id' => $notificationId,
+                    'studentId' => (int) $row['studentId'],
+                    'title' => (string) ($row['title'] ?? 'KasMate'),
+                    'message' => (string) ($row['message'] ?? ''),
+                ];
+            }
         }
     } elseif ($transactionUpserts) {
-        // Wali Kelas can rename a student (transaction descriptions follow that name) or
-        // remove the student's links, but cannot alter amount, method, or cash accounting.
         $updateDescription = $pdo->prepare('UPDATE transaksi SET note = ? WHERE id = ? AND class_id = ? AND student_id = ?');
         $unlinkStudent = $pdo->prepare('UPDATE transaksi SET student_id = NULL, bill_student_id = NULL WHERE id = ? AND class_id = ?');
         foreach ($transactionUpserts as $row) {
@@ -208,6 +220,7 @@ try {
     }
 
     $pdo->commit();
+    sendStudentPushNotifications($pdo, $newNotifications);
     sendResponse(200, ['message' => 'Changes saved.']);
 } catch (Throwable $exception) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();

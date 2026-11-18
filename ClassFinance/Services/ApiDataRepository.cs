@@ -26,7 +26,10 @@ namespace ClassFinance.Services
             store.Users.Clear();
             foreach (var row in snapshot.Staff)
             {
-                User user = IsTeacherRole(row.Role) ? new WaliKelas() : new Bendahara();
+                var normalizedRole = row.Role?.Replace("_", string.Empty).Replace(" ", string.Empty);
+                User user = string.Equals(normalizedRole, "admin", StringComparison.OrdinalIgnoreCase)
+                    ? new Admin()
+                    : IsTeacherRole(row.Role) ? new WaliKelas() : new Bendahara();
                 user.Id = row.Id;
                 user.Name = row.Name;
                 user.Username = row.Username;
@@ -69,7 +72,9 @@ namespace ClassFinance.Services
                     Amount = row.Amount, Description = row.Description ?? string.Empty,
                     SiswaId = row.StudentId, TagihanSiswaId = row.BillStudentId, CreatedBy = row.CreatedBy ?? string.Empty,
                     Date = row.CreatedAt, AffectsKas = row.AffectsKas, IsRefund = row.IsRefund,
-                    IsPendingRefund = row.IsPendingRefund
+                    IsPendingRefund = row.IsPendingRefund, PaymentProofRequestId = row.PaymentProofRequestId,
+                    PaymentProofFileName = row.PaymentProofFileName ?? string.Empty,
+                    PaymentProofAvailable = row.PaymentProofAvailable
                 });
 
             store.NotifikasiList.Clear();
@@ -86,7 +91,7 @@ namespace ClassFinance.Services
         public Task ApplyAsync(DatabaseChanges changes) => KasMateApiClient.Instance.ApplyChangesAsync(changes);
 
         private static bool IsTeacherRole(string role) => string.Equals(
-            role?.Replace("_", string.Empty), "walikelas", StringComparison.OrdinalIgnoreCase);
+            role?.Replace("_", string.Empty).Replace(" ", string.Empty), "walikelas", StringComparison.OrdinalIgnoreCase);
 
         private static StatusTagihan ParseStatus(string value) => value?.Trim().ToUpperInvariant() switch
         {

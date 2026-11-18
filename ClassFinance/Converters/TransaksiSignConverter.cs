@@ -5,7 +5,6 @@ using ClassFinance.Models;
 
 namespace ClassFinance.Converters
 {
-    /// <summary>Turns a Transaksi's Type + Amount into a display string like "+Rp 12.000" or "-Rp 12.000".</summary>
     public class TransaksiSignConverter : IValueConverter
     {
         private static readonly CultureInfo IdId = new("id-ID");

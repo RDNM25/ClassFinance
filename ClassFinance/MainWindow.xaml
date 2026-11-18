@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="KasMate" Icon="/Assets/kasmate-logo.jpeg" Height="850" Width="1360" MinHeight="650" MinWidth="1000"
         WindowStartupLocation="CenterScreen"
-        FontFamily="Segoe UI Variable Text"
+        FontFamily="{StaticResource AppFont}"
         TextElement.Foreground="{DynamicResource TextDark}"
         Background="{DynamicResource PageBackground}"
         PreviewMouseDown="MainWindow_PreviewMouseDown"
@@ -566,7 +566,6 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!--  Sidebar (shown after login)  -->
         <Border x:Name="SidebarBorder" Grid.Column="0" Background="{DynamicResource SidebarBackground}"
                 BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,1,0" Visibility="Collapsed">
             <DockPanel LastChildFill="False" Margin="0,20,0,0">
@@ -587,8 +586,8 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
-                            <TextBlock x:Name="SidebarBrandText" Text="KasMate" Foreground="White" FontSize="15" />
-                            <TextBlock x:Name="SidebarUserText" Text="" Foreground="White" FontSize="10"
+                            <TextBlock x:Name="SidebarBrandText" Text="KasMate" Foreground="{DynamicResource TextDark}" FontSize="15" />
+                            <TextBlock x:Name="SidebarUserText" Text="" Foreground="{DynamicResource TextGray}" FontSize="10"
                                        TextWrapping="Wrap" Margin="0,4,0,0" />
                         </StackPanel>
                     </Grid>
@@ -637,7 +636,6 @@
             </DockPanel>
         </Border>
 
-        <!--  Content  -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -668,6 +666,10 @@
                     </Button>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="AllClassesButton" Content="Semua kelas" Visibility="Collapsed"
+                                Style="{StaticResource ExportActionButton}" FontSize="10" Padding="10,7"
+                                Margin="0,0,8,0" VerticalAlignment="Center"
+                                Click="AllClassesButton_Click" ToolTip="Kembali ke semua kelas" />
                         <Button x:Name="NotificationButton" Width="40" Height="40" Padding="0"
                                 Style="{StaticResource ShellTopBarButton}" Click="NotificationButton_Click"
                                 ToolTip="Notifikasi siswa" AutomationProperties.Name="Notifikasi siswa">
@@ -675,9 +677,14 @@
                                 <Path Data="M12,3 C8.7,3 6,5.7 6,9 L6,12 C6,14 4.7,15.6 3.6,16.6 L3.6,17 L20.4,17 L20.4,16.6 C19.3,15.6 18,14 18,12 L18,9 C18,5.7 15.3,3 12,3 Z M10,20 C10.5,21 13.5,21 14,20"
                                       Stroke="{DynamicResource TextDark}" StrokeThickness="1.5" StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round" Fill="Transparent" Stretch="Uniform" />
-                                <Ellipse x:Name="NotificationBadge" Width="7" Height="7" Fill="{DynamicResource PrimaryRed}"
-                                         HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,0,0"
-                                         Stroke="{DynamicResource ElevatedCardBackground}" StrokeThickness="1" Visibility="Collapsed" />
+                                <Border x:Name="NotificationBadge" MinWidth="16" Height="16" Padding="3,0"
+                                        CornerRadius="8" Background="{StaticResource PrimaryRed}"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,-7,0"
+                                        Visibility="Collapsed" Panel.ZIndex="2">
+                                    <TextBlock x:Name="NotificationBadgeText" Text="0" Foreground="White"
+                                               FontSize="8" FontWeight="Bold" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
                             </Grid>
                         </Button>
                     </StackPanel>
@@ -713,14 +720,8 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <Grid Margin="1,0,1,11">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Notifikasi siswa" FontSize="13" FontWeight="Medium"
+                            <TextBlock x:Name="NotificationTitleText" Text="Notifikasi siswa" FontSize="13" FontWeight="Medium"
                                        Foreground="{DynamicResource TextDark}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="NotificationSummaryText" Grid.Column="1" Text="Terbaru" FontSize="9"
-                                       Foreground="{DynamicResource TextGray}" VerticalAlignment="Center" />
                         </Grid>
                         <Border Grid.Row="1" Background="{DynamicResource BorderColor}" />
                         <Grid Grid.Row="2" Margin="0,8,0,0">
@@ -731,10 +732,6 @@
                                             <Border Background="{DynamicResource ElevatedCardBackground}" CornerRadius="9"
                                                     Padding="11" Margin="0,0,0,8">
                                                 <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="Medium"
                                                                    Foreground="{DynamicResource TextDark}" />
@@ -744,12 +741,13 @@
                                                                    TextWrapping="Wrap" MaxWidth="265" Margin="0,4,0,0" />
                                                         <TextBlock Text="{Binding DateText}" FontSize="8" Foreground="{DynamicResource TextGray}"
                                                                    Margin="0,5,0,0" />
+                                                        <Button Content="Tinjau permintaan" Tag="{Binding PaymentRequestId}"
+                                                                Click="PaymentRequestNotification_Click"
+                                                                Visibility="{Binding ReviewButtonVisibility}"
+                                                                HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                                Padding="8,4" FontSize="9"
+                                                                Style="{StaticResource SmallPrimaryButton}" />
                                                     </StackPanel>
-                                                    <Border Grid.Column="1" Background="{Binding ReadStatusBackground}"
-                                                            CornerRadius="6" Padding="6,3" VerticalAlignment="Top" Margin="7,0,0,0">
-                                                        <TextBlock Text="{Binding ReadStatusText}" FontSize="8"
-                                                                   Foreground="{Binding ReadStatusForeground}" />
-                                                    </Border>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -844,6 +842,61 @@
                          AutomationProperties.Name="Progres pemuatan halaman" />
         </Grid>
 
+        <Border x:Name="PaymentRequestToast" Grid.Column="1" Panel.ZIndex="10"
+                Width="370" Margin="0,0,24,24" Padding="14"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Background="{DynamicResource SurfaceBackground}"
+                BorderBrush="{DynamicResource PrimaryRed}" BorderThickness="1"
+                CornerRadius="14" Opacity="0" Visibility="Collapsed"
+                Cursor="Hand" ToolTip="Klik untuk meninjau permintaan"
+                MouseLeftButtonUp="PaymentRequestToast_Click">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="26" Opacity="0.34" ShadowDepth="6" Color="Black" />
+            </Border.Effect>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="38" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="24" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Width="30" Height="30" CornerRadius="10" Background="{StaticResource PrimaryRed}"
+                        VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <TextBlock Text="&#xE8D7;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                               Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="PaymentToastTitleText" Text="Permintaan pembayaran baru"
+                               FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextDark}" />
+                    <TextBlock x:Name="PaymentToastStudentText" Text="Nama siswa"
+                               FontSize="10" Foreground="{DynamicResource AccentText}" Margin="0,2,0,0" />
+                </StackPanel>
+                <Button Grid.Column="2" Width="24" Height="24" Padding="0" Content="&#xE711;"
+                        FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="{DynamicResource TextGray}"
+                        Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
+                        ToolTip="Tutup notifikasi" Click="PaymentRequestToastDismiss_Click">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <TextBlock x:Name="PaymentToastBillText" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                           Text="Tagihan kas" FontSize="11" FontWeight="Medium"
+                           Foreground="{DynamicResource TextDark}" Margin="0,8,0,0"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="PaymentToastDetailsText" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                           Text="Rp 0 · QRIS · bukti terlampir" FontSize="10"
+                           Foreground="{DynamicResource TextGray}" Margin="0,3,0,0"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </Border>
+
         <Border x:Name="StartupLoadingOverlay" Grid.Column="0" Grid.ColumnSpan="2"
                 Background="{DynamicResource PageBackground}" Panel.ZIndex="20">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="280">
@@ -858,7 +911,6 @@
                              Background="{DynamicResource SubtleBackground}" BorderThickness="0" />
             </StackPanel>
         </Border>
-        <!--  Modal overlay: dialogs render here, inside the main window, instead of as separate OS windows  -->
         <Border x:Name="ModalOverlay" Grid.Column="0" Grid.ColumnSpan="2" Background="#99000000"
                 Visibility="Collapsed" MouseLeftButtonDown="ModalOverlay_MouseLeftButtonDown">
             <Border Background="{DynamicResource SurfaceBackground}" CornerRadius="16" HorizontalAlignment="Center" VerticalAlignment="Center"

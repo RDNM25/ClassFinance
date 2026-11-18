@@ -222,6 +222,7 @@ namespace ClassFinance.Views.Dialogs
 
         private static string GetRoleLabel(Role role) => role switch
         {
+            Role.Admin => "Admin",
             Role.Bendahara => "Bendahara",
             Role.WaliKelas => "Wali kelas",
             _ => "Siswa"

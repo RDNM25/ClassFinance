@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS `android_payment_requests` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `bill_student_id` int(11) NOT NULL,
+  `student_id` int(11) NOT NULL,
+  `requested_amount` bigint(20) NOT NULL,
+  `payment_method` varchar(16) NOT NULL,
+  `proof_file` varchar(255) NULL,
+  `status` enum('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
+  `review_note` varchar(500) NULL,
+  `transaction_id` int(11) NULL,
+  `reviewed_by` int(11) NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `reviewed_at` datetime NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `android_payment_requests_transaction_uq` (`transaction_id`),
+  KEY `android_payment_requests_pending_idx` (`status`, `created_at`),
+  KEY `android_payment_requests_student_idx` (`student_id`, `created_at`),
+  KEY `android_payment_requests_bill_idx` (`bill_student_id`, `status`),
+  CONSTRAINT `android_payment_requests_bill_fk` FOREIGN KEY (`bill_student_id`) REFERENCES `bill_students` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `android_payment_requests_student_fk` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `android_payment_requests_transaction_fk` FOREIGN KEY (`transaction_id`) REFERENCES `transaksi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `android_payment_requests_reviewer_fk` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

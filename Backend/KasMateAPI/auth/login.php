@@ -20,7 +20,6 @@ try {
         sendResponse(401, null, 'Username or password is incorrect.');
     }
 
-    // Remove expired sessions for this account, then issue a fresh bearer token.
     $pdo->prepare('DELETE FROM tokens WHERE user_id = ? AND expires_at < NOW()')
         ->execute([$user['id']]);
 

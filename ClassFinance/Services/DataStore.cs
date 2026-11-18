@@ -9,7 +9,6 @@ using ClassFinance.Models;
 
 namespace ClassFinance.Services
 {
-    /// <summary>Application data synchronized with the KasMate API.</summary>
     public sealed class DataStore : INotifyPropertyChanged
     {
         private static readonly Lazy<DataStore> _instance = new(() => new DataStore());
@@ -27,6 +26,7 @@ namespace ClassFinance.Services
         public ObservableCollection<TagihanSiswa> TagihanSiswaList { get; } = new();
         public ObservableCollection<Transaksi> TransaksiList { get; } = new();
         public ObservableCollection<Notifikasi> NotifikasiList { get; } = new();
+        public ObservableCollection<PaymentRequest> PaymentRequests { get; } = new();
 
         public int TransactionRevision { get; private set; }
         public int DataRevision { get; private set; }
@@ -56,14 +56,46 @@ namespace ClassFinance.Services
 
         public async Task InitializeAsync()
         {
-            // Called after API authentication, so data is fetched asynchronously without
-            // blocking the login screen or exposing password hashes to the desktop app.
             var idCounters = await _repository.LoadAsync(this);
 
             SetNextIds(idCounters);
             _persistedSnapshot = DatabaseSnapshot.Capture(this);
             _initialized = true;
             DataRevision++;
+        }
+
+        public async Task ReloadAsync()
+        {
+            if (!_initialized)
+            {
+                await InitializeAsync();
+                return;
+            }
+
+            await _saveLock.WaitAsync();
+            try
+            {
+                var idCounters = await _repository.LoadAsync(this);
+                SetNextIds(idCounters);
+                _persistedSnapshot = DatabaseSnapshot.Capture(this);
+            }
+            finally
+            {
+                _saveLock.Release();
+            }
+
+            DataRevision++;
+            DataChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void UpdatePaymentRequests(System.Collections.Generic.IEnumerable<PaymentRequest> requests)
+        {
+            var rows = requests?.ToList() ?? new();
+            PaymentRequests.Clear();
+            foreach (var request in rows)
+                PaymentRequests.Add(request);
+            DataRevision++;
+            DataChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public async Task SaveChangesAsync()

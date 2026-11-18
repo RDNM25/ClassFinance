@@ -9,9 +9,9 @@ namespace ClassFinance.Converters
 {
     public class StatusToBrushConverter : IValueConverter
     {
-        private static readonly SolidColorBrush Green = new(Color.FromRgb(0x10, 0xB9, 0x81));
-        private static readonly SolidColorBrush Amber = new(Color.FromRgb(0xF5, 0x9E, 0x0B));
-        private static readonly SolidColorBrush Red = new(Color.FromRgb(0xF4, 0x3F, 0x5E));
+        private static readonly SolidColorBrush Green = new(Color.FromRgb(0x16, 0x8A, 0x62));
+        private static readonly SolidColorBrush Amber = new(Color.FromRgb(0xE1, 0x9A, 0x1A));
+        private static readonly SolidColorBrush Red = new(Color.FromRgb(0xE3, 0x1E, 0x24));
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {

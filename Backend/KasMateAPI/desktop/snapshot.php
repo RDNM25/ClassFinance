@@ -7,10 +7,10 @@ try {
     $pdo = getDb();
     $user = requireAuth($pdo);
     $role = strtolower((string) ($user['role'] ?? ''));
-    if (!in_array($role, ['bendahara', 'wali_kelas', 'walikelas'], true)) {
+    if (!in_array($role, ['admin', 'bendahara', 'wali_kelas', 'walikelas'], true)) {
         sendResponse(403, null, 'This account cannot access the desktop data.');
     }
-    $isTreasurer = $role === 'bendahara';
+    $isTreasurer = in_array($role, ['admin', 'bendahara'], true);
     $classId = $isTreasurer ? null : (isset($user['class_id']) ? (int) $user['class_id'] : null);
     if (!$isTreasurer && $classId === null) {
         sendResponse(403, null, 'This account is not assigned to a class.');
@@ -34,8 +34,9 @@ try {
     $classes = array_map(static fn(array $row): array => [
         'id' => (int) $row['id'],
         'name' => $row['name'],
+        'schoolName' => $row['school_name'],
         'academicYear' => $row['academic_year'],
-    ], $queryRows('SELECT id, name, academic_year FROM classes' . $classClause . ' ORDER BY id', $classParams));
+    ], $queryRows('SELECT id, name, school_name, academic_year FROM classes' . $classClause . ' ORDER BY id', $classParams));
     $classFilter = $isTreasurer ? '' : ' WHERE class_id = ?';
     $classFilterParams = $isTreasurer ? [] : [$classId];
 
@@ -50,14 +51,20 @@ try {
         'createdAt' => isoDateTime($row['created_at']),
     ], $queryRows('SELECT id, class_id, name, amount, starts_on, ends_on, is_active, created_at FROM weekly_billing_schedules' . $classFilter . ' ORDER BY id', $classFilterParams));
 
-    // Password hashes never leave the API. Desktop login is verified by auth/login.php.
-    $staff = array_map(static fn(array $row): array => [
-        'id' => (int) $row['id'],
-        'name' => $row['name'],
-        'username' => $row['username'],
-        'role' => str_replace('_', '', strtolower((string) $row['role'])) === 'walikelas' ? 'WaliKelas' : 'Bendahara',
-        'classId' => $row['class_id'] === null ? null : (int) $row['class_id'],
-    ], $queryRows('SELECT id, name, username, role, class_id FROM users WHERE id = ' . (int) $user['id'] . ' ORDER BY id'));
+    $staff = array_map(static function (array $row): array {
+        $normalizedRole = str_replace('_', '', strtolower((string) $row['role']));
+        return [
+            'id' => (int) $row['id'],
+            'name' => $row['name'],
+            'username' => $row['username'],
+            'role' => match ($normalizedRole) {
+                'admin' => 'Admin',
+                'walikelas' => 'WaliKelas',
+                default => 'Bendahara',
+            },
+            'classId' => $row['class_id'] === null ? null : (int) $row['class_id'],
+        ];
+    }, $queryRows('SELECT id, name, username, role, class_id FROM users WHERE id = ' . (int) $user['id'] . ' ORDER BY id'));
 
     $students = array_map(static fn(array $row): array => [
         'id' => (int) $row['id'],
@@ -118,9 +125,19 @@ try {
             'affectsKas' => (bool) $row['affects_kas'],
             'isRefund' => (bool) $row['is_refund'],
             'isPendingRefund' => (bool) $row['is_pending_refund'],
+            'paymentProofRequestId' => $row['payment_proof_request_id'] === null
+                ? null
+                : (int) $row['payment_proof_request_id'],
+            'paymentProofFileName' => (string) ($row['payment_proof_file_name'] ?? ''),
+            'paymentProofAvailable' => (bool) $row['payment_proof_available'],
         ];
-    }, $queryRows('SELECT id, class_id, type, payment_method, amount, note, student_id, bill_student_id, created_by, created_at, affects_kas, is_refund, is_pending_refund FROM transaksi' . $classFilter . ' ORDER BY id', $classFilterParams));
-
+    }, $queryRows("SELECT t.id, t.class_id, t.type, t.payment_method, t.amount, t.note, t.student_id,
+        t.bill_student_id, t.created_by, t.created_at, t.affects_kas, t.is_refund, t.is_pending_refund,
+        pr.id AS payment_proof_request_id,
+        COALESCE(NULLIF(t.proof_original_name, ''), NULLIF(pr.proof_original_name, ''), '') AS payment_proof_file_name,
+        (pr.proof_file IS NOT NULL OR t.proof_file IS NOT NULL) AS payment_proof_available
+        FROM transaksi t
+        LEFT JOIN android_payment_requests pr ON pr.transaction_id = t.id" . $classFilter . ' ORDER BY t.id', $classFilterParams));
     $notifications = array_map(static fn(array $row): array => [
         'id' => (int) $row['id'],
         'studentId' => (int) $row['student_id'],

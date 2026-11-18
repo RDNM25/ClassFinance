@@ -37,7 +37,7 @@
                 <TextBlock x:Name="PhotoStatusText" FontSize="10" Foreground="{DynamicResource TextGray}"
                            Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <Button Grid.Column="3" Content="Pilih foto" Style="{StaticResource OutlineButton}"
+            <Button Grid.Column="3" Content="Pilih foto" Style="{StaticResource ExportActionButton}"
                     Padding="11,8" VerticalAlignment="Center" Click="ChoosePhoto_Click" />
             <Button Grid.Column="5" x:Name="SavePhotoButton" Content="Simpan foto"
                     Style="{StaticResource PrimaryButton}" Padding="11,8" VerticalAlignment="Center"

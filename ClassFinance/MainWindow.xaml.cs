@@ -69,9 +69,8 @@ namespace ClassFinance
         public string StudentName { get; init; }
         public string Message { get; init; }
         public string DateText { get; init; }
-        public string ReadStatusText { get; init; }
-        public Brush ReadStatusBackground { get; init; }
-        public Brush ReadStatusForeground { get; init; }
+        public int? PaymentRequestId { get; init; }
+        public Visibility ReviewButtonVisibility { get; init; } = Visibility.Collapsed;
     }
 
     public partial class MainWindow : Window
@@ -90,16 +89,29 @@ namespace ClassFinance
         private readonly DispatcherTimer _weeklyBillingTimer = new() { Interval = TimeSpan.FromMinutes(1) };
         private readonly DispatcherTimer _topBarDateTimer = new();
         private DateTime? _weeklyBillsCheckedForWeek;
+        private DateTime? _weeklyRemindersCheckedForWeek;
+        private DateTime _lastWeeklyReminderAttemptAt = DateTime.MinValue;
         private bool _isCheckingWeeklyBills;
+        private bool _isCheckingWeeklyReminders;
+        private bool _isRefreshingPaymentRequests;
+        private readonly HashSet<int> _knownPendingPaymentRequestIds = new();
+        private readonly DispatcherTimer _paymentRequestTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+        private readonly DispatcherTimer _paymentToastTimer = new() { Interval = TimeSpan.FromSeconds(8) };
+        private readonly Queue<PaymentRequest> _paymentToastQueue = new();
+        private int? _activePaymentToastRequestId;
         private CancellationTokenSource _pageNavigationCts;
         private DateTime _pageLoadingStartedAt;
         private static readonly CultureInfo IdId = CultureInfo.GetCultureInfo("id-ID");
+        private static readonly TimeSpan WeeklyReminderTime = TimeSpan.FromHours(18);
+        private static readonly TimeSpan WeeklyReminderRetryInterval = TimeSpan.FromMinutes(5);
 
         public MainWindow()
         {
             ButtonHoverAnimationBehavior.Register();
             InitializeComponent();
             _weeklyBillingTimer.Tick += WeeklyBillingTimer_Tick;
+            _paymentRequestTimer.Tick += PaymentRequestTimer_Tick;
+            _paymentToastTimer.Tick += PaymentRequestToastTimer_Tick;
             _topBarDateTimer.Tick += TopBarDateTimer_Tick;
             UpdateTopBarDate();
             ScheduleNextTopBarDateRefresh();
@@ -118,7 +130,6 @@ namespace ClassFinance
             Closed += MainWindow_Closed;
             try
             {
-                // Paint the startup screen before checking the API and MariaDB connection.
                 await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
                 await KasMateApiClient.Instance.CheckHealthAsync();
             }
@@ -176,11 +187,9 @@ namespace ClassFinance
             }
             catch (IOException)
             {
-                // Keep the theme change for this session if the preference cannot be saved.
             }
             catch (UnauthorizedAccessException)
             {
-                // Keep the theme change for this session if the preference cannot be saved.
             }
         }
 
@@ -204,76 +213,93 @@ namespace ClassFinance
 
         private void ApplyTheme()
         {
-            var primary = Color.FromRgb(0xF4, 0x3F, 0x5E);
-            var primaryHover = Color.FromRgb(0xFB, 0x71, 0x85);
-            var primaryPressed = Color.FromRgb(0xE1, 0x1D, 0x48);
-            var textAccent = _isDarkMode ? primaryHover : Color.FromRgb(0xBE, 0x12, 0x3C);
-            var green = _isDarkMode ? Color.FromRgb(0x10, 0xB9, 0x81) : Color.FromRgb(0x04, 0x78, 0x57);
-            var amber = _isDarkMode ? Color.FromRgb(0xF5, 0x9E, 0x0B) : Color.FromRgb(0xB4, 0x53, 0x09);
+            var primary = Color.FromRgb(0xE3, 0x1E, 0x24);
+            var primarySoft = Color.FromRgb(0xFF, 0x6B, 0x70);
+            var primaryPressed = Color.FromRgb(0xB5, 0x12, 0x1B);
+            var primaryDeep = Color.FromRgb(0xA9, 0x10, 0x18);
+            var textAccent = _isDarkMode ? primarySoft : primary;
+            var green = _isDarkMode ? Color.FromRgb(0x81, 0xC7, 0x84) : Color.FromRgb(0x16, 0x8A, 0x62);
+            var amber = _isDarkMode ? Color.FromRgb(0xF5, 0xB7, 0x00) : Color.FromRgb(0xE1, 0x9A, 0x1A);
+            var info = _isDarkMode ? Color.FromRgb(0x72, 0xF2, 0xFF) : Color.FromRgb(0x35, 0xD7, 0xEE);
+            var background = _isDarkMode ? Color.FromRgb(0x11, 0x12, 0x16) : Color.FromRgb(0xF7, 0xF8, 0xFA);
+            var surface = _isDarkMode ? Color.FromRgb(0x19, 0x1A, 0x20) : Color.FromRgb(0xFF, 0xFF, 0xFF);
+            var elevatedSurface = _isDarkMode ? Color.FromRgb(0x24, 0x25, 0x2C) : Color.FromRgb(0xF0, 0xF3, 0xF7);
+            var outline = _isDarkMode ? Color.FromRgb(0x34, 0x35, 0x3C) : Color.FromRgb(0xEE, 0xEE, 0xF0);
+            var text = _isDarkMode ? Color.FromRgb(0xF4, 0xF4, 0xF5) : Color.FromRgb(0x17, 0x17, 0x17);
+            var secondaryText = _isDarkMode ? Color.FromRgb(0xB3, 0xB3, 0xBA) : Color.FromRgb(0x85, 0x85, 0x85);
+            var redTint = _isDarkMode ? Color.FromRgb(0x2A, 0x15, 0x18) : Color.FromRgb(0xFF, 0xF4, 0xF4);
+            var redSurface = _isDarkMode ? Color.FromRgb(0x2A, 0x15, 0x18) : Color.FromRgb(0xFF, 0xE0, 0xE0);
 
-            SetThemeBrush("AppBackground", _isDarkMode ? Color.FromRgb(15, 17, 23) : Color.FromRgb(245, 246, 250));
-            SetPageBackground(_isDarkMode ? Color.FromRgb(34, 21, 28) : Color.FromRgb(255, 241, 243),
-                _isDarkMode ? Color.FromRgb(15, 17, 23) : Color.FromRgb(245, 246, 250));
-            SetThemeBrush("SurfaceBackground", _isDarkMode ? Color.FromRgb(24, 26, 34) : Color.FromRgb(255, 255, 255));
-            SetThemeBrush("SubtleBackground", _isDarkMode ? Color.FromRgb(32, 34, 43) : Color.FromRgb(240, 241, 245));
-            SetThemeBrush("CardBackground", _isDarkMode ? Color.FromRgb(25, 27, 36) : Color.FromRgb(255, 255, 255));
-            SetThemeBrush("ElevatedCardBackground", _isDarkMode ? Color.FromRgb(34, 36, 46) : Color.FromRgb(238, 239, 243));
+            SetThemeBrush("AppBackground", background);
+            SetThemeBrush("PageBackground", background);
+            SetThemeBrush("SurfaceBackground", surface);
+            SetThemeBrush("SubtleBackground", elevatedSurface);
+            SetThemeBrush("CardBackground", surface);
+            SetThemeBrush("ElevatedCardBackground", elevatedSurface);
             SetThemeColor("CardShadowColor", Color.FromRgb(0, 0, 0));
-            SetThemeBrush("SidebarBackground", Color.FromRgb(11, 13, 18));
-            SetThemeBrush("TextDark", _isDarkMode ? Color.FromRgb(244, 244, 247) : Color.FromRgb(24, 24, 27));
-            SetThemeBrush("TextGray", _isDarkMode ? Color.FromRgb(161, 161, 170) : Color.FromRgb(113, 113, 122));
-            SetThemeBrush("BorderColor", _isDarkMode ? Color.FromRgb(52, 54, 65) : Color.FromRgb(228, 228, 231));
+            SetThemeBrush("SidebarBackground", surface);
+            SetThemeBrush("SidebarHoverBackground", elevatedSurface);
+            SetThemeBrush("TextDark", text);
+            SetThemeBrush("TextGray", secondaryText);
+            SetThemeBrush("BorderColor", outline);
             SetThemeBrush("PrimaryRed", primary);
             SetThemeBrush("PrimaryRedDark", primaryPressed);
-            SetThemeBrush("PrimaryRedLight", _isDarkMode ? Color.FromRgb(54, 23, 32) : Color.FromRgb(255, 228, 233));
+            SetThemeBrush("PrimaryRedSoft", primarySoft);
+            SetThemeBrush("PrimaryRedDeep", primaryDeep);
+            SetThemeBrush("PrimaryRedLight", redTint);
+            SetThemeBrush("RedSurface", redSurface);
             SetThemeBrush("AccentText", textAccent);
             SetThemeBrush("TagihanActionForeground", textAccent);
             SetThemeBrush("StatusGreen", green);
             SetThemeBrush("StatusAmber", amber);
+            SetThemeBrush("StatusInfo", info);
             SetThemeBrush("StatusRed", textAccent);
-            SetThemeBrush("WarningBadgeBackground", _isDarkMode ? Color.FromRgb(59, 25, 34) : Color.FromRgb(255, 228, 230));
-            SetThemeBrush("WarningBadgeForeground", _isDarkMode ? Color.FromRgb(253, 164, 175) : Color.FromRgb(190, 18, 60));
-            SetThemeBrush("WarningBadgeBorder", _isDarkMode ? primary : Color.FromRgb(225, 29, 72));
+            SetThemeBrush("WarningBadgeBackground", redSurface);
+            SetThemeBrush("WarningBadgeForeground", textAccent);
+            SetThemeBrush("WarningBadgeBorder", textAccent);
             SetThemeBrush("IncomeColor", green);
-            SetThemeBrush("ExpenseColor", _isDarkMode ? primary : Color.FromRgb(190, 18, 60));
-            SetThemeBrush("ErrorColor", _isDarkMode ? primaryHover : Color.FromRgb(190, 18, 60));
+            SetThemeBrush("ExpenseColor", textAccent);
+            SetThemeBrush("ErrorColor", textAccent);
             SetThemeBrush("CashFlowPrimaryColor", green);
             SetThemeBrush("CashFlowSecondaryColor", amber);
-            SetThemeBrush("CashFlowIncomeFill", _isDarkMode ? Color.FromArgb(54, 16, 185, 129) : Color.FromArgb(36, 4, 120, 87));
-            SetThemeBrush("CashFlowExpenseFill", _isDarkMode ? Color.FromArgb(54, 245, 158, 11) : Color.FromArgb(36, 180, 83, 9));
-            SetThemeBrush("DisabledButtonBackground", _isDarkMode ? Color.FromRgb(43, 45, 55) : Color.FromRgb(228, 228, 231));
-            SetThemeBrush("DisabledButtonText", _isDarkMode ? Color.FromRgb(161, 161, 170) : Color.FromRgb(82, 82, 91));
-            SetThemeBrush("DisabledText", _isDarkMode ? Color.FromRgb(113, 113, 122) : Color.FromRgb(113, 113, 122));
-            SetThemeBrush("TransactionDateBackground", _isDarkMode ? Color.FromRgb(59, 25, 34) : Color.FromRgb(255, 228, 233));
+            SetThemeBrush("CashFlowIncomeFill", _isDarkMode ? Color.FromArgb(48, 129, 199, 132) : Color.FromArgb(36, 22, 138, 98));
+            SetThemeBrush("CashFlowExpenseFill", _isDarkMode ? Color.FromArgb(42, 245, 183, 0) : Color.FromArgb(36, 225, 154, 26));
+            SetThemeBrush("DisabledButtonBackground", elevatedSurface);
+            SetThemeBrush("DisabledButtonText", secondaryText);
+            SetThemeBrush("DisabledText", secondaryText);
+            SetThemeBrush("TransactionDateBackground", redSurface);
             SetThemeBrush("TransactionDateForeground", textAccent);
-            SetThemeBrush("TransactionDateBorder", _isDarkMode ? primaryHover : primary);
-            SetThemeBrush("ActionButtonBackground", _isDarkMode ? Color.FromRgb(24, 26, 34) : Color.FromRgb(255, 255, 255));
-            SetThemeBrush("ActionButtonForeground", _isDarkMode ? Color.FromRgb(244, 244, 247) : Color.FromRgb(190, 18, 60));
-            SetThemeBrush("ActionButtonBorder", _isDarkMode ? primaryHover : primary);
-            SetThemeBrush("ButtonHoverBackground", Color.FromArgb(0, 0, 0, 0));
-            SetThemeBrush("ActionButtonHoverBackground", Color.FromArgb(0, 0, 0, 0));
-            SetThemeBrush("ActionButtonPressedBackground", _isDarkMode ? Color.FromRgb(68, 27, 40) : Color.FromRgb(254, 205, 211));
-            SetThemeBrush("CalendarNavBackground", _isDarkMode ? Color.FromRgb(34, 36, 46) : Color.FromRgb(238, 239, 243));
-            SetThemeBrush("CalendarNavForeground", _isDarkMode ? Color.FromRgb(244, 244, 247) : Color.FromRgb(24, 24, 27));
-            SetThemeBrush("CalendarNavBorder", _isDarkMode ? Color.FromRgb(52, 54, 65) : Color.FromRgb(212, 212, 216));
-            SetThemeBrush("CalendarNavHoverBackground", Color.FromArgb(0, 0, 0, 0));
-            SetThemeBrush("CalendarNavHoverForeground", _isDarkMode ? Color.FromRgb(255, 255, 255) : Color.FromRgb(24, 24, 27));
-            SetThemeBrush("CalendarNavPressedBackground", _isDarkMode ? Color.FromRgb(68, 27, 40) : Color.FromRgb(254, 205, 211));
-            SetThemeBrush("CalendarCurrentMonthBackground", _isDarkMode ? Color.FromRgb(59, 25, 34) : Color.FromRgb(255, 228, 233));
-            SetThemeBrush("CalendarCurrentMonthBorder", _isDarkMode ? primaryHover : primary);
+            SetThemeBrush("TransactionDateBorder", textAccent);
+            SetThemeBrush("ActionButtonBackground", elevatedSurface);
+            SetThemeBrush("ActionButtonForeground", textAccent);
+            SetThemeBrush("ActionButtonBorder", outline);
+            var hoverTint = _isDarkMode
+                ? Color.FromArgb(18, 255, 255, 255)
+                : Color.FromArgb(12, 23, 23, 23);
+            SetThemeBrush("ButtonHoverBackground", hoverTint);
+            SetThemeBrush("ActionButtonHoverBackground", hoverTint);
+            SetThemeBrush("ActionButtonPressedBackground", redSurface);
+            SetThemeBrush("CalendarNavBackground", elevatedSurface);
+            SetThemeBrush("CalendarNavForeground", text);
+            SetThemeBrush("CalendarNavBorder", outline);
+            SetThemeBrush("CalendarNavHoverBackground", hoverTint);
+            SetThemeBrush("CalendarNavHoverForeground", text);
+            SetThemeBrush("CalendarNavPressedBackground", redSurface);
+            SetThemeBrush("CalendarCurrentMonthBackground", redSurface);
+            SetThemeBrush("CalendarCurrentMonthBorder", textAccent);
             SetThemeBrush("CalendarSelectedMonthBackground", primary);
             SetThemeBrush("CalendarSelectedMonthForeground", Color.FromRgb(255, 255, 255));
-            SetThemeBrush("CalendarSelectedMonthBorder", _isDarkMode ? primaryHover : Color.FromRgb(190, 18, 60));
-            SetThemeBrush("CalendarNavFocusBorder", _isDarkMode ? primaryHover : Color.FromRgb(190, 18, 60));
-            SetThemeBrush("CalendarNavArrowBackground", _isDarkMode ? Color.FromRgb(24, 26, 34) : Color.FromRgb(245, 246, 250));
-            SetThemeBrush("CalendarNavArrowForeground", _isDarkMode ? Color.FromRgb(244, 244, 247) : Color.FromRgb(24, 24, 27));
-            SetThemeBrush("CalendarNavArrowBorder", _isDarkMode ? Color.FromRgb(52, 54, 65) : Color.FromRgb(228, 228, 231));
-            SetThemeBrush("CalendarNavArrowHoverBackground", Color.FromArgb(0, 0, 0, 0));
-            SetThemeBrush("CalendarNavArrowPressedBackground", _isDarkMode ? Color.FromRgb(68, 27, 40) : Color.FromRgb(254, 205, 211));
+            SetThemeBrush("CalendarSelectedMonthBorder", primaryPressed);
+            SetThemeBrush("CalendarNavFocusBorder", textAccent);
+            SetThemeBrush("CalendarNavArrowBackground", surface);
+            SetThemeBrush("CalendarNavArrowForeground", text);
+            SetThemeBrush("CalendarNavArrowBorder", outline);
+            SetThemeBrush("CalendarNavArrowHoverBackground", hoverTint);
+            SetThemeBrush("CalendarNavArrowPressedBackground", redSurface);
             SetThemeBrush("StudentAddBackground", primary);
             SetThemeBrush("StudentAddForeground", Color.FromRgb(255, 255, 255));
-            SetThemeBrush("StudentAddBorder", primaryHover);
-            SetThemeBrush("StudentAddHoverBackground", Color.FromArgb(0, 0, 0, 0));
+            SetThemeBrush("StudentAddBorder", primary);
+            SetThemeBrush("StudentAddHoverBackground", hoverTint);
             SetThemeBrush("StudentAddPressedBackground", primaryPressed);
             TopBarThemeIcon.Text = _isDarkMode ? "\uE706" : "\uE708";
             TopBarThemeText.Text = _isDarkMode ? "Mode Terang" : "Mode Gelap";
@@ -295,36 +321,21 @@ namespace ClassFinance
             Application.Current.Resources[resourceKey] = color;
         }
 
-        private static void SetPageBackground(Color topColor, Color bottomColor)
-        {
-            if (Application.Current.Resources["PageBackground"] is RadialGradientBrush brush &&
-                !brush.IsFrozen && brush.GradientStops.Count >= 2)
-            {
-                brush.GradientStops[0].Color = topColor;
-                brush.GradientStops[^1].Color = bottomColor;
-                return;
-            }
-
-            var gradient = new RadialGradientBrush
-            {
-                MappingMode = BrushMappingMode.RelativeToBoundingBox,
-                Center = new System.Windows.Point(0.5, 0),
-                GradientOrigin = new System.Windows.Point(0.5, 0),
-                RadiusX = 0.75,
-                RadiusY = 0.4
-            };
-            gradient.GradientStops.Add(new GradientStop(topColor, 0));
-            gradient.GradientStops.Add(new GradientStop(bottomColor, 1));
-            Application.Current.Resources["PageBackground"] = gradient;
-        }
-
         public void ShowLogin()
         {
             CancelPageNavigation();
             _pageCache.Clear();
             _pageCacheRevisions.Clear();
             _weeklyBillingTimer.Stop();
+            _paymentRequestTimer.Stop();
+            _paymentToastTimer.Stop();
+            _paymentToastQueue.Clear();
+            _activePaymentToastRequestId = null;
+            PaymentRequestToast.Visibility = Visibility.Collapsed;
+            _knownPendingPaymentRequestIds.Clear();
             _weeklyBillsCheckedForWeek = null;
+            _weeklyRemindersCheckedForWeek = null;
+            _lastWeeklyReminderAttemptAt = DateTime.MinValue;
             _sidebarTransitionVersion++;
             _sidebarExpandedContentPending = false;
             SidebarColumn.BeginAnimation(ColumnDefinition.WidthProperty, null);
@@ -344,8 +355,9 @@ namespace ClassFinance
 
         public async Task ShowShellAsync(User user)
         {
-            // Save the logged-in user so we can pass it to the Dashboard later
             _currentUser = user;
+            if (user is Admin admin)
+                admin.SelectedClassId = null;
 
             SidebarBorder.Visibility = Visibility.Visible;
             TopBarBorder.Visibility = Visibility.Visible;
@@ -356,14 +368,160 @@ namespace ClassFinance
 
             await NavigateToPageAsync(() => new DashboardPage(user, this), typeof(DashboardPage), "dashboard");
 
-            // Show the dashboard immediately, then reconcile the current week's bills
-            // asynchronously so first login does not wait on several database writes.
             await EnsureCurrentWeekBillsAsync(showError: true);
             _weeklyBillingTimer.Start();
+            if (user is Bendahara)
+            {
+                await RefreshPaymentRequestsAsync(notifyNewRequests: false);
+                _paymentRequestTimer.Start();
+            }
+            _ = CheckEndOfWeekRemindersAsync();
         }
 
-        private async void WeeklyBillingTimer_Tick(object sender, EventArgs e) =>
+        private async void WeeklyBillingTimer_Tick(object sender, EventArgs e)
+        {
             await EnsureCurrentWeekBillsAsync(showError: false);
+            await CheckEndOfWeekRemindersAsync();
+        }
+
+        private async void PaymentRequestTimer_Tick(object sender, EventArgs e) =>
+            await RefreshPaymentRequestsAsync(notifyNewRequests: true);
+
+        public async Task RefreshPaymentRequestsAsync(bool notifyNewRequests = false)
+        {
+            if (_currentUser is not Bendahara || _isRefreshingPaymentRequests) return;
+
+            _isRefreshingPaymentRequests = true;
+            try
+            {
+                var requests = await KasMateApiClient.Instance.GetPendingPaymentRequestsAsync();
+                var incomingIds = requests.Select(request => request.Id).ToHashSet();
+                var newRequests = requests
+                    .Where(request => !_knownPendingPaymentRequestIds.Contains(request.Id))
+                    .ToList();
+                _knownPendingPaymentRequestIds.IntersectWith(incomingIds);
+                _knownPendingPaymentRequestIds.UnionWith(incomingIds);
+                DataStore.Instance.UpdatePaymentRequests(requests);
+
+                if (notifyNewRequests && newRequests.Count > 0)
+                {
+                    RefreshTopBarNotifications();
+                    QueuePaymentRequestToasts(newRequests);
+                }
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine($"Permintaan pembayaran belum dapat diperbarui: {exception}");
+            }
+            finally
+            {
+                _isRefreshingPaymentRequests = false;
+            }
+        }
+
+        private void QueuePaymentRequestToasts(IEnumerable<PaymentRequest> requests)
+        {
+            foreach (var request in requests)
+                _paymentToastQueue.Enqueue(request);
+            ShowNextPaymentRequestToast();
+        }
+
+        private void ShowNextPaymentRequestToast()
+        {
+            if (PaymentRequestToast.Visibility == Visibility.Visible || _paymentToastQueue.Count == 0)
+                return;
+
+            var request = _paymentToastQueue.Dequeue();
+            if (!DataStore.Instance.PaymentRequests.Any(item => item.Id == request.Id))
+            {
+                ShowNextPaymentRequestToast();
+                return;
+            }
+
+            _activePaymentToastRequestId = request.Id;
+            PaymentToastStudentText.Text = string.IsNullOrWhiteSpace(request.ClassName)
+                ? request.StudentName
+                : $"{request.StudentName} · {request.ClassName}";
+            PaymentToastBillText.Text = request.BillName;
+            var proofLabel = request.ProofAvailable
+                ? string.IsNullOrWhiteSpace(request.ProofFileName) ? "Bukti terlampir" : request.ProofFileName
+                : "Tanpa bukti";
+            PaymentToastDetailsText.Text = $"Rp {request.Amount.ToString("N0", IdId)} · {PaymentMethodLabel(request.Method)} · {proofLabel}";
+            PaymentRequestToast.Visibility = Visibility.Visible;
+            PaymentRequestToast.Opacity = 0;
+            PaymentRequestToast.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1,
+                TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            _paymentToastTimer.Stop();
+            _paymentToastTimer.Start();
+        }
+
+        private void PaymentRequestToastTimer_Tick(object sender, EventArgs e) =>
+            DismissPaymentRequestToast(showNext: true);
+
+        private void PaymentRequestToastDismiss_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            DismissPaymentRequestToast(showNext: true);
+        }
+
+        private void DismissPaymentRequestToast(bool showNext)
+        {
+            _paymentToastTimer.Stop();
+            PaymentRequestToast.BeginAnimation(UIElement.OpacityProperty, null);
+            PaymentRequestToast.Opacity = 0;
+            PaymentRequestToast.Visibility = Visibility.Collapsed;
+            _activePaymentToastRequestId = null;
+            if (showNext) ShowNextPaymentRequestToast();
+        }
+
+        private void PaymentRequestToast_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (_currentUser is not Bendahara || _activePaymentToastRequestId == null) return;
+            DismissPaymentRequestToast(showNext: false);
+            NavigateTo(() => new PaymentRequestsPage(_currentUser, this), "payment-requests");
+            ShowNextPaymentRequestToast();
+        }
+
+        public async Task ReloadAfterPaymentReviewAsync()
+        {
+            await DataStore.Instance.ReloadAsync();
+            await RefreshPaymentRequestsAsync(notifyNewRequests: false);
+            if (_currentPage != null) RefreshCachedPage(_currentPage);
+        }
+
+        private async Task CheckEndOfWeekRemindersAsync()
+        {
+            if (_currentUser is not Bendahara || _isCheckingWeeklyReminders)
+                return;
+
+            var now = DateTime.Now;
+            var currentWeekStart = JadwalTagihanMingguanService.MondayOf(now);
+            var completedWeekEnd = now.DayOfWeek == DayOfWeek.Sunday && now.TimeOfDay >= WeeklyReminderTime
+                ? now.Date
+                : currentWeekStart.AddDays(-1);
+
+            if (_weeklyRemindersCheckedForWeek == completedWeekEnd ||
+                now - _lastWeeklyReminderAttemptAt < WeeklyReminderRetryInterval)
+                return;
+
+            _isCheckingWeeklyReminders = true;
+            _lastWeeklyReminderAttemptAt = now;
+            try
+            {
+                var createdCount = await Notifikasi.KirimPengingatAkhirMingguAsync(completedWeekEnd);
+                _weeklyRemindersCheckedForWeek = completedWeekEnd;
+                if (createdCount > 0)
+                    RefreshTopBarNotifications();
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine($"Pengingat akhir minggu belum dapat dikirim: {exception}");
+            }
+            finally
+            {
+                _isCheckingWeeklyReminders = false;
+            }
+        }
 
         private async Task EnsureCurrentWeekBillsAsync(bool showError)
         {
@@ -444,7 +602,6 @@ namespace ClassFinance
 
             try
             {
-                // Let WPF paint the placeholder before constructing the next page.
                 await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
                 navigationCts.Token.ThrowIfCancellationRequested();
                 SetPageLoadingProgress(24);
@@ -497,7 +654,6 @@ namespace ClassFinance
             }
             catch (OperationCanceledException) when (navigationCts.IsCancellationRequested)
             {
-                // A newer navigation replaced this one.
             }
             catch (Exception exception)
             {
@@ -620,6 +776,12 @@ namespace ClassFinance
                 ? _currentUser.Username
                 : _currentUser.Name;
             TopBarProfileRoleText.Text = GetRoleLabel(_currentUser.Role);
+            NotificationButton.Visibility = _currentUser is Siswa or Bendahara or Admin
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            AllClassesButton.Visibility = _currentUser is Admin admin && admin.SelectedClassId.HasValue
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             ProfileMenuNameText.Text = TopBarProfileNameText.Text;
             var username = string.IsNullOrWhiteSpace(_currentUser.Username) ? string.Empty : _currentUser.Username;
             ProfileMenuUsernameText.Text = string.IsNullOrEmpty(username)
@@ -650,6 +812,7 @@ namespace ClassFinance
 
         private static string GetRoleLabel(Role role) => role switch
         {
+            Role.Admin => "Admin",
             Role.Bendahara => "Bendahara",
             Role.WaliKelas => "Wali Kelas",
             _ => "Siswa"
@@ -657,10 +820,14 @@ namespace ClassFinance
 
         private static string GetSidebarClassLabel(User user)
         {
+            if (user is Admin admin && !admin.SelectedClassId.HasValue)
+                return $"{DataStore.Instance.KelasList.Count} kelas terdaftar\nPilih kelas dari ringkasan";
+
             var classId = user switch
             {
                 Siswa student => student.KelasId,
                 WaliKelas waliKelas => waliKelas.KelasId,
+                Admin selectedAdmin => selectedAdmin.SelectedClassId ?? 0,
                 _ => DataStore.Instance.KelasList.FirstOrDefault()?.Id ?? 0
             };
             var kelas = DataStore.Instance.KelasList.FirstOrDefault(item => item.Id == classId);
@@ -674,6 +841,8 @@ namespace ClassFinance
             var parts = (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length > 1)
                 return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[^1][0])}";
+            if (parts.Length == 1 && role == Role.Admin)
+                return $"{char.ToUpperInvariant(parts[0][0])}A";
             if (parts.Length == 1 && role == Role.Bendahara)
                 return $"{char.ToUpperInvariant(parts[0][0])}B";
             if (parts.Length == 1)
@@ -762,49 +931,81 @@ namespace ClassFinance
 
         private void RefreshTopBarNotifications()
         {
-            if (_currentUser == null)
+            if (_currentUser is Siswa student)
+            {
+                NotificationTitleText.Text = "Notifikasi siswa";
+                NotificationEmptyText.Text = "Belum ada notifikasi siswa.";
+                NotificationButton.ToolTip = "Notifikasi siswa";
+                NotificationBadge.Visibility = Visibility.Collapsed;
+                var notifications = DataStore.Instance.NotifikasiList
+                    .Where(item => item.UserId == student.Id)
+                    .OrderByDescending(item => item.CreatedAt)
+                    .ToList();
+                var studentItems = notifications.Take(8).Select(item => new TopBarNotificationDisplay
+                {
+                    Title = item.Title ?? "Notifikasi",
+                    StudentName = student.Name ?? "Siswa",
+                    Message = item.Message ?? string.Empty,
+                    DateText = item.CreatedAt.ToString("dd MMM yyyy · HH:mm", IdId),
+                    ReviewButtonVisibility = Visibility.Collapsed
+                }).ToList();
+                TopBarNotificationItems.ItemsSource = studentItems;
+                NotificationEmptyText.Visibility = studentItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 return;
+            }
 
-            var store = DataStore.Instance;
-            var studentIds = _currentUser switch
+            if (_currentUser is Bendahara)
             {
-                Siswa student => new HashSet<int> { student.Id },
-                WaliKelas teacher => store.Users.OfType<Siswa>()
-                    .Where(student => student.KelasId == teacher.KelasId).Select(student => student.Id).ToHashSet(),
-                _ => store.Users.OfType<Siswa>()
-                    .Where(student => student.KelasId == store.KelasList.FirstOrDefault()?.Id)
-                    .Select(student => student.Id).ToHashSet()
-            };
+                NotificationTitleText.Text = "Permintaan pembayaran";
+                NotificationEmptyText.Text = "Belum ada permintaan pembayaran.";
+                NotificationButton.ToolTip = "Permintaan pembayaran siswa";
+                NotificationButton.Visibility = Visibility.Visible;
+                var requests = DataStore.Instance.PaymentRequests
+                    .OrderByDescending(item => item.CreatedAt)
+                    .ToList();
+                NotificationBadgeText.Text = requests.Count > 9 ? "9+" : requests.Count.ToString(CultureInfo.InvariantCulture);
+                NotificationBadge.Visibility = requests.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                var requestItems = requests.Take(8).Select(item => new TopBarNotificationDisplay
+                {
+                    Title = $"Pembayaran · {item.BillName}",
+                    StudentName = string.IsNullOrWhiteSpace(item.ClassName)
+                        ? item.StudentName
+                        : $"{item.StudentName} · {item.ClassName}",
+                    Message = $"Rp {item.Amount.ToString("N0", IdId)} · {PaymentMethodLabel(item.Method)}" +
+                              (item.ProofAvailable ? " · bukti terlampir" : " · tanpa bukti"),
+                    DateText = item.CreatedAt.ToLocalTime().ToString("dd MMM yyyy · HH:mm", IdId),
+                    PaymentRequestId = item.Id,
+                    ReviewButtonVisibility = Visibility.Visible
+                }).ToList();
+                TopBarNotificationItems.ItemsSource = requestItems;
+                NotificationEmptyText.Visibility = requestItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                return;
+            }
 
-            var notifications = store.NotifikasiList
-                .Where(item => studentIds.Contains(item.UserId))
-                .OrderByDescending(item => item.CreatedAt)
-                .ToList();
-            var studentNames = store.Users.OfType<Siswa>()
-                .ToDictionary(student => student.Id, student => student.Name ?? "Siswa");
-            var items = notifications.Take(8).Select(item => new TopBarNotificationDisplay
+            if (_currentUser is Admin)
             {
-                Title = item.Title ?? "Notifikasi",
-                StudentName = studentNames.TryGetValue(item.UserId, out var studentName) ? studentName : "Siswa",
-                Message = item.Message ?? string.Empty,
-                DateText = item.CreatedAt.ToString("dd MMM yyyy · HH:mm", IdId),
-                ReadStatusText = item.IsRead ? "Dibaca" : "Belum dibaca",
-                ReadStatusBackground = FindBrush(item.IsRead ? "ElevatedCardBackground" : "WarningBadgeBackground"),
-                ReadStatusForeground = FindBrush(item.IsRead ? "TextGray" : "WarningBadgeForeground")
-            }).ToList();
+                NotificationTitleText.Text = "Notifikasi";
+                NotificationEmptyText.Text = "Belum ada notifikasi.";
+                NotificationButton.ToolTip = "Notifikasi";
+                NotificationButton.Visibility = Visibility.Visible;
+                NotificationBadge.Visibility = Visibility.Collapsed;
+                TopBarNotificationItems.ItemsSource = null;
+                NotificationEmptyText.Visibility = Visibility.Visible;
+                return;
+            }
 
-            TopBarNotificationItems.ItemsSource = items;
-            NotificationEmptyText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            NotificationSummaryText.Text = notifications.Any(item => !item.IsRead)
-                ? $"{notifications.Count(item => !item.IsRead)} belum dibaca"
-                : "Terbaru";
-            NotificationBadge.Visibility = notifications.Any(item => !item.IsRead)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            NotificationPopup.IsOpen = false;
+            NotificationButton.Visibility = Visibility.Collapsed;
+            NotificationBadge.Visibility = Visibility.Collapsed;
+            TopBarNotificationItems.ItemsSource = null;
         }
 
-        private static Brush FindBrush(string key) =>
-            Application.Current?.TryFindResource(key) as Brush ?? Brushes.Transparent;
+        private static string PaymentMethodLabel(string method) => method?.ToUpperInvariant() switch
+        {
+            "QRIS" => "QRIS",
+            "TF" => "Transfer / e-wallet",
+            _ => "Tunai"
+        };
 
         private void NotificationButton_Click(object sender, RoutedEventArgs e)
         {
@@ -819,6 +1020,19 @@ namespace ClassFinance
             ProfilePopup.IsOpen = false;
             RefreshTopBarNotifications();
             NotificationPopup.IsOpen = !NotificationPopup.IsOpen;
+        }
+
+        private void AllClassesButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentUser is Admin)
+                SelectAdminClass(null);
+        }
+
+        private void PaymentRequestNotification_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentUser is not Bendahara) return;
+            NotificationPopup.IsOpen = false;
+            NavigateTo(() => new PaymentRequestsPage(_currentUser, this), "payment-requests");
         }
 
         private void ProfileButton_Click(object sender, RoutedEventArgs e)
@@ -1008,6 +1222,8 @@ namespace ClassFinance
         private void MainWindow_Closed(object sender, EventArgs e)
         {
             _weeklyBillingTimer.Stop();
+            _paymentRequestTimer.Stop();
+            _paymentToastTimer.Stop();
             _topBarDateTimer.Stop();
             DataStore.Instance.DataChanged -= DataStore_DataChanged;
         }
@@ -1028,36 +1244,55 @@ namespace ClassFinance
                 case RiwayatTransaksiPage history:
                     history.RefreshForNavigation();
                     break;
+                case PaymentRequestsPage paymentRequests:
+                    paymentRequests.RefreshForNavigation();
+                    break;
             }
         }
 
         private void BuildNav(User user)
         {
             NavPanel.Children.Clear();
+            bool hasSelectedClass = user is not Admin admin || admin.SelectedClassId.HasValue;
 
-            // Separate the icon and text into two distinct strings
             AddNavButton("\uE80F", "Ringkasan", typeof(DashboardPage), () => NavigateTo(() => new DashboardPage(user, this), "dashboard"));
-            AddNavButton("\uE716", "Data Siswa", typeof(SiswaPage), () => NavigateTo(() => new SiswaPage(user, this), "students"));
-            AddNavButton("\uE81C", "Riwayat Transaksi", typeof(RiwayatTransaksiPage), () => NavigateTo(() => new RiwayatTransaksiPage(user, this), "history"));
-            AddNavButton("\uE8A5", "Tagihan Mingguan", typeof(TagihanPage), () => NavigateTo(() => new TagihanPage(user, this), "bills"));
+            AddNavButton("\uE716", "Data Siswa", typeof(SiswaPage), () => NavigateTo(() => new SiswaPage(user, this), "students"), hasSelectedClass);
+            AddNavButton("\uE81C", "Riwayat Transaksi", typeof(RiwayatTransaksiPage), () => NavigateTo(() => new RiwayatTransaksiPage(user, this), "history"), hasSelectedClass);
+            AddNavButton("\uE8A5", "Tagihan Mingguan", typeof(TagihanPage), () => NavigateTo(() => new TagihanPage(user, this), "bills"), hasSelectedClass);
+            if (user is Bendahara)
+                AddNavButton("\uE8D7", "Pembayaran", typeof(PaymentRequestsPage), () => NavigateTo(() => new PaymentRequestsPage(user, this), "payment-requests"));
 
             UpdateNavHighlight();
         }
 
-        private void AddNavButton(string icon, string text, System.Type pageType, System.Action onClick)
+        internal void SelectAdminClass(int? classId)
+        {
+            if (_currentUser is not Admin admin ||
+                classId.HasValue && !DataStore.Instance.KelasList.Any(item => item.Id == classId.Value))
+                return;
+
+            admin.SelectedClassId = classId;
+            _pageCache.Clear();
+            _pageCacheRevisions.Clear();
+            SidebarUserText.Text = GetSidebarClassLabel(admin);
+            UpdateTopBar();
+            BuildNav(admin);
+            NavigateTo(() => new DashboardPage(admin, this), "dashboard");
+        }
+
+        private void AddNavButton(string icon, string text, System.Type pageType, System.Action onClick, bool isEnabled = true)
         {
             var button = new Button
             {
-                // Pass the strings as an array to bind them separately in XAML
                 Content = new string[] { icon, text },
                 Tag = pageType,
-                Style = (Style)FindResource("SidebarButton")
+                Style = (Style)FindResource("SidebarButton"),
+                IsEnabled = isEnabled
             };
             button.Click += (s, e) => onClick();
             NavPanel.Children.Add(button);
         }
 
-        /// <summary>Applies SidebarButtonActive to whichever nav button matches the current page's type.</summary>
         private void UpdateNavHighlight()
         {
             foreach (var child in NavPanel.Children)
@@ -1247,7 +1482,6 @@ namespace ClassFinance
             ShowLogin();
         }
 
-        /// <summary>Shows a dialog UserControl as an in-window modal overlay (no separate OS window).</summary>
         public void ShowModal(UIElement content)
         {
             ModalHost.Content = content;
@@ -1262,7 +1496,6 @@ namespace ClassFinance
 
         private void ModalOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            // Only dismiss when the backdrop itself was clicked, not the dialog card on top of it.
             if (e.OriginalSource == ModalOverlay)
                 CloseModal();
         }

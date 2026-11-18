@@ -2,6 +2,7 @@ namespace ClassFinance.Models
 {
     public enum Role
     {
+        Admin,
         Bendahara,
         WaliKelas,
         Siswa

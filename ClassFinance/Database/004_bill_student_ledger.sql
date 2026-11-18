@@ -1,6 +1,3 @@
--- Keep the original amount assessed for each student and bill/week separately
--- from the remaining balance. For rows created before this migration, the
--- original charge is the remaining balance plus the amount already paid.
 
 ALTER TABLE `bill_students`
   ADD COLUMN `assessed_amount` bigint(20) NULL AFTER `amount_paid`;
@@ -15,10 +12,6 @@ ALTER TABLE `bill_students`
 ALTER TABLE `transaksi`
   ADD KEY `transaksi_bill_ledger_idx` (`bill_student_id`, `type`, `is_refund`, `is_pending_refund`);
 
--- Individual payment transactions are the source of truth when present.
--- Cached totals remain as a fallback for imported/legacy rows without linked
--- transaction history. The view exposes a reconstructed balance per student
--- per bill, including weekly period dates.
 CREATE OR REPLACE VIEW `bill_student_balances` AS
 SELECT
   balance.`id`,

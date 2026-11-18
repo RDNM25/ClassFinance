@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using ClassFinance.Models;
 using ClassFinance.Converters;
 using ClassFinance.Services;
@@ -20,7 +21,10 @@ namespace ClassFinance.Views
         public string TagihanName { get; set; }
         public string DateText => Transaksi.Date.ToString("dd MMM yyyy", IdId);
         public string TimeText => Transaksi.Date.ToString("HH:mm", IdId);
-        public string DescriptionText => string.IsNullOrWhiteSpace(Transaksi.Description) ? "Transaksi" : Transaksi.Description;
+        public string DescriptionOverride { get; set; }
+        public string DescriptionText => !string.IsNullOrWhiteSpace(DescriptionOverride)
+            ? DescriptionOverride
+            : string.IsNullOrWhiteSpace(Transaksi.Description) ? "Transaksi" : Transaksi.Description;
         public string PaymentMethodText => Transaksi.Metode.ToDisplayLabel();
         public string TypeLabel => Transaksi.Type == JenisTransaksi.Masuk ? "Pemasukan" : "Pengeluaran";
         public bool CanMarkRefundPaid { get; set; }
@@ -34,6 +38,8 @@ namespace ClassFinance.Views
 
     public class TagihanPaymentDisplayItem
     {
+        private static readonly CultureInfo IdId = CultureInfo.GetCultureInfo("id-ID");
+
         public Tagihan Tagihan { get; set; }
         public bool HasPaid { get; set; }
         public bool IsLunas { get; set; }
@@ -41,6 +47,11 @@ namespace ClassFinance.Views
         public decimal AmountDue { get; set; }
         public StatusTagihan Status { get; set; }
         public string AmountPaidDisplay => AmountPaid > 0 ? $"Rp {AmountPaid:N0}" : string.Empty;
+        public string CreatedDateText => Tagihan.CreatedDate.ToString("dd MMM yyyy", IdId);
+        public string PeriodText => Tagihan.IsWeeklyOccurrence
+            ? $"Minggu {Tagihan.PeriodStart.Value.ToString("dd MMM yyyy", IdId)}"
+            : "Iuran satu kali";
+        public string CategoryText => Tagihan.IsWeeklyOccurrence ? "Tagihan mingguan" : "Iuran khusus";
     }
 
     public partial class RiwayatTransaksiPage : UserControl
@@ -64,6 +75,7 @@ namespace ClassFinance.Views
             {
                 Siswa s => s.KelasId,
                 WaliKelas w => w.KelasId,
+                Admin admin => admin.SelectedClassId ?? 0,
                 _ => DataStore.Instance.KelasList.First().Id
             };
             _siswaId = string.IsNullOrWhiteSpace(nis) ? null : FindSiswaByNis(nis)?.Id;
@@ -82,9 +94,13 @@ namespace ClassFinance.Views
                 DateFilterPanel.Visibility = Visibility.Collapsed;
                 TambahButton.Visibility = Visibility.Collapsed;
                 SummaryRow.Visibility = Visibility.Collapsed;
+                PaymentMethodSummaryPanel.Visibility = Visibility.Collapsed;
             }
             else
             {
+                var className = DataStore.Instance.KelasList.FirstOrDefault(item => item.Id == _kelasId)?.Name;
+                if (currentUser is Admin && !string.IsNullOrWhiteSpace(className))
+                    TitleText.Text = $"Riwayat Transaksi · {className}";
                 TambahButton.Visibility = currentUser is Bendahara ? Visibility.Visible : Visibility.Collapsed;
                 FilterCombo.SelectionChanged += FilterCombo_SelectionChanged;
                 MethodFilterCombo.SelectionChanged += MethodFilterCombo_SelectionChanged;
@@ -159,6 +175,15 @@ namespace ClassFinance.Views
 
             var dateFiltered = all.Where(t =>
                 (!DateFilterPicker.SelectedDate.HasValue || t.Date.Date == DateFilterPicker.SelectedDate.Value.Date)).ToList();
+
+            var incomeByMethod = dateFiltered
+                .Where(transaction => transaction.Type == JenisTransaksi.Masuk && transaction.AffectsKas)
+                .GroupBy(transaction => transaction.Metode)
+                .ToDictionary(group => group.Key, group => group.Sum(transaction => transaction.Amount));
+            decimal TotalFor(MetodeTransaksi method) => incomeByMethod.TryGetValue(method, out var total) ? total : 0;
+            CashMethodTotalText.Text = $"Rp {TotalFor(MetodeTransaksi.Tunai).ToString("N0", CultureInfo.GetCultureInfo("id-ID"))}";
+            QrisMethodTotalText.Text = $"Rp {TotalFor(MetodeTransaksi.Qris).ToString("N0", CultureInfo.GetCultureInfo("id-ID"))}";
+            TransferMethodTotalText.Text = $"Rp {TotalFor(MetodeTransaksi.Tf).ToString("N0", CultureInfo.GetCultureInfo("id-ID"))}";
 
             IEnumerable<Transaksi> typeFiltered = FilterCombo.SelectedIndex switch
             {
@@ -257,10 +282,12 @@ namespace ClassFinance.Views
             TotalEarnedCaptionText.Text = $"{earnedCount} transaksi dalam filter";
             TotalSpentCaptionText.Text = $"{spentCount} transaksi dalam filter";
 
+            var savingsDescriptions = PaymentAccounting.BuildSavingsDescriptionOverrides(store.TransaksiList);
             TransaksiItems.ItemsSource = filtered.Select(t => new TransaksiDisplayItem
             {
                 Transaksi = t,
                 TagihanName = null,
+                DescriptionOverride = savingsDescriptions.TryGetValue(t.Id, out var description) ? description : null,
                 CanMarkRefundPaid = _currentUser is Bendahara && t.IsPendingRefund,
                 CanEditAmount = CanEditAmount(t),
                 CanDelete = CanDelete(t)
@@ -283,11 +310,12 @@ namespace ClassFinance.Views
             var tagihanList = DataStore.Instance.TagihanSiswaList
                 .Where(entry => entry.SiswaId == siswa.Id)
                 .Join(
-                    DataStore.Instance.TagihanList.Where(tagihan => tagihan.KelasId == _kelasId && tagihan.IsWeeklyOccurrence),
+                    DataStore.Instance.TagihanList.Where(tagihan => tagihan.KelasId == _kelasId &&
+                        (tagihan.IsWeeklyOccurrence || tagihan.IsIuranKhusus)),
                     entry => entry.TagihanId,
                     tagihan => tagihan.Id,
                     (entry, tagihan) => new { Entry = entry, Tagihan = tagihan })
-                .OrderByDescending(item => item.Tagihan.PeriodStart)
+                .OrderByDescending(item => item.Tagihan.PeriodStart ?? item.Tagihan.CreatedDate)
                 .ThenByDescending(item => item.Tagihan.Id)
                 .Select(item =>
                 {
@@ -334,6 +362,103 @@ namespace ClassFinance.Views
         private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshTransaksi();
 
         private void DateFilter_Changed(object sender, SelectionChangedEventArgs e) => RefreshTransaksi();
+
+        private void ExportButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var sheets = new List<ExcelExportSheet>();
+                if (_siswaId.HasValue && TagihanPaymentItems.Visibility == Visibility.Visible)
+                {
+                    var billRows = (TagihanPaymentItems.ItemsSource as IEnumerable<TagihanPaymentDisplayItem> ?? Enumerable.Empty<TagihanPaymentDisplayItem>())
+                        .Select(item => ExcelExportService.Row(
+                            item.Tagihan.Name,
+                            item.CategoryText,
+                            item.PeriodText,
+                            item.Status switch
+                            {
+                                StatusTagihan.Lunas => "Lunas",
+                                StatusTagihan.Sebagian => "Sebagian",
+                                StatusTagihan.Proses => "Proses",
+                                _ => "Belum bayar"
+                            },
+                            item.AmountPaid,
+                            item.AmountDue,
+                            item.Tagihan.CreatedDate))
+                        .ToList();
+                    sheets.Add(new ExcelExportSheet("Status Tagihan",
+                        new[] { "Tagihan", "Jenis", "Periode", "Status", "Total dibayar", "Sisa", "Tanggal dibuat" }, billRows));
+                }
+                else
+                {
+                    var store = DataStore.Instance;
+                    var entriesById = store.TagihanSiswaList.ToDictionary(entry => entry.Id);
+                    var studentsById = store.Users.OfType<Siswa>().ToDictionary(student => student.Id);
+                    var billsById = store.TagihanList.ToDictionary(bill => bill.Id);
+                    var transactions = store.TransaksiList
+                        .Where(transaction => transaction.KelasId == _kelasId)
+                        .OrderByDescending(transaction => transaction.Date)
+                        .ThenByDescending(transaction => transaction.Id)
+                        .ToList();
+                    var savingsDescriptions = PaymentAccounting.BuildSavingsDescriptionOverrides(store.TransaksiList);
+                    var rows = transactions.Select(transaction =>
+                    {
+                        TagihanSiswa entry = transaction.TagihanSiswaId.HasValue &&
+                            entriesById.TryGetValue(transaction.TagihanSiswaId.Value, out var matchedEntry)
+                                ? matchedEntry
+                                : null;
+                        var studentId = transaction.SiswaId ?? entry?.SiswaId;
+                        var studentName = studentId.HasValue && studentsById.TryGetValue(studentId.Value, out var student)
+                            ? student.Name
+                            : "";
+                        var billName = entry != null && billsById.TryGetValue(entry.TagihanId, out var bill)
+                            ? bill.Name
+                            : transaction.TagihanSiswaId.HasValue ? "Tagihan tidak tersedia" : "Tidak terkait tagihan";
+                        var refundStatus = !transaction.IsRefund
+                            ? "—"
+                            : transaction.IsPendingRefund ? "Menunggu dibayar" : "Sudah dibayar";
+                        return ExcelExportService.Row(
+                            transaction.Id,
+                            transaction.Date,
+                            transaction.Type == JenisTransaksi.Masuk ? "Pemasukan" : "Pengeluaran",
+                            savingsDescriptions.TryGetValue(transaction.Id, out var savingsDescription)
+                                ? savingsDescription
+                                : string.IsNullOrWhiteSpace(transaction.Description) ? "Transaksi" : transaction.Description,
+                            transaction.Metode.ToDisplayLabel(),
+                            transaction.Amount,
+                            studentName,
+                            billName,
+                            transaction.AffectsKas ? "Ya" : "Tidak",
+                            refundStatus,
+                            transaction.CreatedBy ?? "");
+                    }).ToList();
+
+                    var summaryRows = new List<IReadOnlyList<object>>
+                    {
+                        ExcelExportService.Row("Total transaksi kelas", transactions.Count),
+                        ExcelExportService.Row("Total pemasukan", transactions
+                            .Where(transaction => transaction.Type == JenisTransaksi.Masuk && transaction.AffectsKas)
+                            .Sum(transaction => transaction.Amount)),
+                        ExcelExportService.Row("Total pengeluaran", transactions
+                            .Where(transaction => transaction.Type == JenisTransaksi.Keluar && transaction.AffectsKas)
+                            .Sum(transaction => transaction.Amount))
+                    };
+                    sheets.Add(new ExcelExportSheet("Ringkasan", new[] { "Informasi", "Nilai" }, summaryRows));
+                    sheets.Add(new ExcelExportSheet("Riwayat Transaksi",
+                        new[] { "ID", "Tanggal dan waktu", "Jenis", "Keterangan", "Metode", "Nominal", "Siswa", "Tagihan", "Memengaruhi kas", "Status refund", "Dicatat oleh" }, rows));
+                }
+
+                var savedPath = ExcelExportService.SaveWorkbook(_mainWindow, "KasMate_Riwayat.xlsx", sheets);
+                if (savedPath != null)
+                    AppMessageBox.Show(_mainWindow, $"Data berhasil diekspor ke:\n{savedPath}", "Ekspor Excel berhasil",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception exception)
+            {
+                AppMessageBox.Show(_mainWindow, exception.Message, "Ekspor Excel gagal",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
 
         private void ClearDateFilter_Click(object sender, RoutedEventArgs e)
         {
@@ -480,6 +605,41 @@ namespace ClassFinance.Views
         {
             _pendingTransactionMenuToggle = sender is Button button &&
                 ReferenceEquals(_openTransactionMenu?.PlacementTarget, button) ? button : null;
+        }
+
+        private void TransactionRow_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource is DependencyObject source && FindAncestor<ButtonBase>(source) != null)
+                return;
+
+            if (sender is FrameworkElement element && element.DataContext is TransaksiDisplayItem item)
+                _mainWindow.ShowModal(new TransactionDetailsDialog(item.Transaksi, _mainWindow));
+        }
+
+        private void TransactionRow_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key is not (Key.Enter or Key.Space) || sender is not FrameworkElement element ||
+                element.DataContext is not TransaksiDisplayItem item)
+                return;
+
+            _mainWindow.ShowModal(new TransactionDetailsDialog(item.Transaksi, _mainWindow));
+            e.Handled = true;
+        }
+
+        private static T FindAncestor<T>(DependencyObject source) where T : DependencyObject
+        {
+            var current = source;
+            while (current != null)
+            {
+                if (current is T match)
+                    return match;
+
+                current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(current)
+                    : LogicalTreeHelper.GetParent(current);
+            }
+
+            return null;
         }
 
         private static MenuItem CreateTransactionMenuItem(string header, Transaksi transaksi, RoutedEventHandler onClick)

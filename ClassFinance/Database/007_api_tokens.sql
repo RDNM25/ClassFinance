@@ -1,6 +1,3 @@
--- Bearer sessions used by KasMateAPI for the desktop and future mobile clients.
--- No foreign key is added here so imported users tables with different signedness
--- or storage engines can use this migration safely.
 CREATE TABLE IF NOT EXISTS `tokens` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,

@@ -1,9 +1,5 @@
 namespace ClassFinance.Models
 {
-    /// <summary>
-    /// Base class for every account type in the app (parent class in the OOP hierarchy).
-    /// Bendahara, WaliKelas and Siswa all inherit from User.
-    /// </summary>
     public abstract class User
     {
         public int Id { get; set; }
@@ -11,7 +7,6 @@ namespace ClassFinance.Models
         public string Username { get; set; }
         public Role Role { get; set; }
 
-        /// <summary>Polymorphic title shown at the top of each role's dashboard.</summary>
         public abstract string GetDashboardTitle();
     }
 }

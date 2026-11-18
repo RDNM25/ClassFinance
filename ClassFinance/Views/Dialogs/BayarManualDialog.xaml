@@ -24,6 +24,23 @@
             <TextBlock Text="Tanggal Pembayaran" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="0,0,0,4"/>
             <DatePicker x:Name="DatePickerInput" Margin="0,0,0,8" />
 
+            <TextBlock Text="Foto bukti pembayaran (opsional)" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="0,0,0,4"/>
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Content="Pilih foto" Style="{StaticResource OutlineButton}" Padding="10,6"
+                        Click="ChoosePhoto_Click" />
+                <TextBlock x:Name="PhotoFileNameText" Grid.Column="1" Margin="8,0"
+                           VerticalAlignment="Center" FontSize="10" Foreground="{DynamicResource TextGray}"
+                           TextTrimming="CharacterEllipsis" />
+                <Button x:Name="RemovePhotoButton" Grid.Column="2" Content="×" Width="28" Height="28"
+                        Visibility="Collapsed" ToolTip="Hapus foto" Click="RemovePhoto_Click"
+                        Style="{StaticResource SmallThemeActionButton}" />
+            </Grid>
+
             <TextBlock x:Name="ErrorText" Foreground="{DynamicResource ErrorColor}" FontSize="12" Visibility="Collapsed" Margin="0,0,0,16"/>
 
             <Grid Margin="0,16,0,0">

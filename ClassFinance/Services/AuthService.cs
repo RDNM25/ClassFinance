@@ -19,9 +19,12 @@ namespace ClassFinance.Services
             var identity = await KasMateApiClient.Instance.LoginAsync(username.Trim(), password);
             if (identity == null) return CurrentUser = null;
 
-            User user = identity.Role?.Replace("_", string.Empty).Equals("walikelas", StringComparison.OrdinalIgnoreCase) == true
-                ? new WaliKelas { KelasId = identity.ClassId ?? 0 }
-                : new Bendahara();
+            var normalizedRole = identity.Role?.Replace("_", string.Empty).Replace(" ", string.Empty);
+            User user = string.Equals(normalizedRole, "admin", StringComparison.OrdinalIgnoreCase)
+                ? new Admin()
+                : string.Equals(normalizedRole, "walikelas", StringComparison.OrdinalIgnoreCase)
+                    ? new WaliKelas { KelasId = identity.ClassId ?? 0 }
+                    : new Bendahara();
             user.Id = identity.Id;
             user.Name = identity.Name;
             user.Username = identity.Username;

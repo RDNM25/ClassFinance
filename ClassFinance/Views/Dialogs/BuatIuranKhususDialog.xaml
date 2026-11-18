@@ -1,0 +1,29 @@
+<UserControl x:Class="ClassFinance.Views.Dialogs.BuatIuranKhususDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="440" TextElement.Foreground="{DynamicResource TextDark}">
+    <StackPanel Margin="26">
+        <TextBlock Text="Buat Iuran Kegiatan" FontSize="19" Margin="0,0,0,7" />
+        <TextBlock Text="Iuran satu kali untuk acara, perlengkapan, atau kebutuhan kelas. Tagihan ini terpisah dari jadwal mingguan."
+                   FontSize="11" Foreground="{DynamicResource TextGray}" TextWrapping="Wrap" Margin="0,0,0,18" />
+
+        <TextBlock Text="Nama iuran" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="2,0,0,4" />
+        <TextBox x:Name="NameBox" Style="{StaticResource RoundedTextBox}" Margin="0,0,0,12" />
+
+        <TextBlock Text="Nominal per siswa (Rp)" FontSize="12" Foreground="{DynamicResource TextGray}" Margin="2,0,0,4" />
+        <TextBox x:Name="AmountBox" Style="{StaticResource RoundedTextBox}" Margin="0,0,0,12" />
+
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource AccentText}" FontSize="12" Margin="2,0,0,10"
+                   Visibility="Collapsed" TextWrapping="Wrap" />
+
+        <Grid Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Content="Batal" Style="{StaticResource OutlineButton}" Click="Cancel_Click" />
+            <Button Grid.Column="2" Content="Buat iuran" Style="{StaticResource PrimaryButton}" Click="Save_Click" />
+        </Grid>
+    </StackPanel>
+</UserControl>

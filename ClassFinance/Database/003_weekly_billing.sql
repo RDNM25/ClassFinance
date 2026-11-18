@@ -1,5 +1,3 @@
--- Weekly billing support. Run once with the `kasmate` database selected in phpMyAdmin.
--- Existing bills remain unchanged; only bills generated from a weekly schedule have a period.
 
 CREATE TABLE `weekly_billing_schedules` (
   `id` int(11) NOT NULL AUTO_INCREMENT,

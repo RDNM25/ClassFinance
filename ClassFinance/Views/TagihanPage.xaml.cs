@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Globalization;
 using ClassFinance.Models;
@@ -38,6 +39,10 @@ namespace ClassFinance.Views
     public class TagihanTransactionDisplay
     {
         public Transaksi Transaction { get; set; }
+        public string DescriptionOverride { get; set; }
+        public string DescriptionText => !string.IsNullOrWhiteSpace(DescriptionOverride)
+            ? DescriptionOverride
+            : string.IsNullOrWhiteSpace(Transaction?.Description) ? "Transaksi" : Transaction.Description;
         public string PaymentMethodLabel => Transaction?.Metode.ToDisplayLabel() ?? "Tunai";
         public bool CanEdit { get; set; }
         public bool CanDelete { get; set; }
@@ -58,9 +63,30 @@ namespace ClassFinance.Views
         public bool CanSendReminder { get; set; }
     }
 
+    public class IuranDisplayItem
+    {
+        public Tagihan Tagihan { get; set; }
+        public string Title => Tagihan?.Name ?? "Iuran";
+        public string CreatedDateText { get; set; }
+        public string CollectedAmountLabel { get; set; }
+        public string PaymentSummary { get; set; }
+        public double PaymentProgress { get; set; }
+        public string AmountPerStudentLabel { get; set; }
+        public bool IsFullyPaid { get; set; }
+        public bool CanSendReminder { get; set; }
+    }
+
+    public sealed class TagihanDetailPageNumber
+    {
+        public int PageIndex { get; init; }
+        public string Label => (PageIndex + 1).ToString(CultureInfo.InvariantCulture);
+        public bool IsCurrent { get; init; }
+    }
+
     public partial class TagihanPage : UserControl
     {
         private static readonly CultureInfo IdId = CultureInfo.GetCultureInfo("id-ID");
+        private const int StudentsPerDetailPage = 5;
         private readonly User _currentUser;
         private readonly MainWindow _mainWindow;
         private readonly int _kelasId;
@@ -70,6 +96,9 @@ namespace ClassFinance.Views
         private Button _pendingActionMenuToggle;
         private int _metricColumnCount;
         private bool _isUpdatingMonthFilter;
+        private bool _isUpdatingBillSelection;
+        private bool _showIuran;
+        private int _detailPageIndex;
 
         public TagihanPage(User currentUser, MainWindow mainWindow, int? initialTagihanId = null)
         {
@@ -81,10 +110,21 @@ namespace ClassFinance.Views
             {
                 Siswa s => s.KelasId,
                 WaliKelas w => w.KelasId,
+                Admin admin => admin.SelectedClassId ?? 0,
                 _ => DataStore.Instance.KelasList.First().Id
             };
 
+            var className = DataStore.Instance.KelasList.FirstOrDefault(item => item.Id == _kelasId)?.Name;
+            TitleText.Text = currentUser is Admin && !string.IsNullOrWhiteSpace(className)
+                ? $"Tagihan · {className}"
+                : "Tagihan";
+
+            _showIuran = initialTagihanId.HasValue &&
+                DataStore.Instance.TagihanList.FirstOrDefault(bill => bill.Id == initialTagihanId.Value)?.IsIuranKhusus == true;
+
             AturJadwalButton.Visibility = currentUser is Bendahara ? Visibility.Visible : Visibility.Collapsed;
+            TambahIuranButton.Visibility = currentUser is Bendahara ? Visibility.Visible : Visibility.Collapsed;
+            UpdateBillingViewVisibility();
             Refresh();
         }
 
@@ -137,7 +177,11 @@ namespace ClassFinance.Views
         {
             if (TagihanItems == null) return;
 
-            var selectedTagihanId = _selectedTagihan?.Id ?? (TagihanItems.SelectedItem as TagihanDisplayItem)?.Tagihan.Id;
+            UpdateBillingViewVisibility();
+
+            var selectedTagihanId = _selectedTagihan?.Id ??
+                (TagihanItems.SelectedItem as TagihanDisplayItem)?.Tagihan.Id ??
+                (IuranItems.SelectedItem as IuranDisplayItem)?.Tagihan.Id;
             var store = DataStore.Instance;
             var currentWeek = JadwalTagihanMingguanService.MondayOf(DateTime.Today);
             var schedule = store.JadwalTagihanMingguanList.FirstOrDefault(x => x.KelasId == _kelasId);
@@ -247,7 +291,41 @@ namespace ClassFinance.Views
             }
 
             var tagihanList = query.ToList();
+            var iuranItems = store.TagihanList
+                .Where(t => t.KelasId == _kelasId && t.IsIuranKhusus)
+                .OrderByDescending(t => t.CreatedDate)
+                .ThenByDescending(t => t.Id)
+                .Select(t =>
+                {
+                    var entries = entriesByBill.TryGetValue(t.Id, out var billEntries)
+                        ? billEntries
+                        : new List<TagihanSiswa>();
+                    var paidCount = entries.Count(entry => entry.Status == StatusTagihan.Lunas);
+                    var collectedAmount = entries.Sum(entry =>
+                        PaymentAccounting.CashReceivedForBillEntry(entry, store.TransaksiList));
+                    var outstanding = entries
+                        .Where(entry => entry.Status != StatusTagihan.Proses)
+                        .Sum(entry => Math.Max(0, entry.AmountDue));
+                    var dueCount = entries.Count(entry => entry.Status != StatusTagihan.Proses && entry.AmountDue > 0);
+                    return new IuranDisplayItem
+                    {
+                        Tagihan = t,
+                        CreatedDateText = $"Dibuat {t.CreatedDate.ToString("dd MMM yyyy", IdId)}",
+                        CollectedAmountLabel = $"Terkumpul Rp {collectedAmount.ToString("N0", IdId)}",
+                        PaymentSummary = entries.Count == 0
+                            ? "Belum ada data pembayaran"
+                            : $"{paidCount} dari {entries.Count} siswa lunas · sisa Rp {outstanding.ToString("N0", IdId)}",
+                        PaymentProgress = entries.Count == 0 ? 0 : (double)paidCount / entries.Count * 100,
+                        AmountPerStudentLabel = $"Rp {t.Amount.ToString("N0", IdId)} / siswa",
+                        IsFullyPaid = entries.Any() && entries.All(entry => entry.Status == StatusTagihan.Lunas),
+                        CanSendReminder = _currentUser is not Siswa && dueCount > 0
+                    };
+                })
+                .ToList();
+
+            _isUpdatingBillSelection = true;
             TagihanItems.ItemsSource = tagihanList;
+            IuranItems.ItemsSource = iuranItems;
             EmptyText.Visibility = tagihanList.Any() ? Visibility.Collapsed : Visibility.Visible;
             EmptyText.Text = store.TagihanList.Any(t => t.KelasId == _kelasId && t.IsWeeklyOccurrence)
                 ? "Tidak ada tagihan yang sesuai dengan filter."
@@ -257,35 +335,152 @@ namespace ClassFinance.Views
                         ? "Jadwal mingguan sedang dijeda. Aktifkan kembali untuk membuat tagihan."
                         : "Belum ada minggu tagihan yang dibuat.";
 
+            var preferredBillId = _initialTagihanId ?? selectedTagihanId;
+            _initialTagihanId = null;
             TagihanDisplayItem target = null;
-            if (_initialTagihanId.HasValue)
+            IuranDisplayItem iuranTarget = null;
+            if (_showIuran)
             {
-                target = tagihanList.FirstOrDefault(x => x.Tagihan.Id == _initialTagihanId.Value);
-                target ??= tagihanList.FirstOrDefault(x => x.Tagihan.PeriodStart?.Date == currentWeek)
-                    ?? tagihanList.FirstOrDefault();
-                _initialTagihanId = null;
-            }
-            else if (selectedTagihanId.HasValue)
-            {
-                target = tagihanList.FirstOrDefault(x => x.Tagihan.Id == selectedTagihanId.Value)
-                    ?? tagihanList.FirstOrDefault(x => x.Tagihan.PeriodStart?.Date == currentWeek)
-                    ?? tagihanList.FirstOrDefault();
+                iuranTarget = preferredBillId.HasValue
+                    ? iuranItems.FirstOrDefault(item => item.Tagihan.Id == preferredBillId.Value)
+                    : null;
+                iuranTarget ??= iuranItems.FirstOrDefault();
             }
             else
-                target = tagihanList.FirstOrDefault(x => x.Tagihan.PeriodStart?.Date == currentWeek)
+            {
+                target = preferredBillId.HasValue
+                    ? tagihanList.FirstOrDefault(item => item.Tagihan.Id == preferredBillId.Value)
+                    : null;
+                target ??= tagihanList.FirstOrDefault(item => item.Tagihan.PeriodStart?.Date == currentWeek)
                     ?? tagihanList.FirstOrDefault();
+            }
 
-            _selectedTagihan = target?.Tagihan;
             TagihanItems.SelectedItem = target;
+            IuranItems.SelectedItem = iuranTarget;
+            _selectedTagihan = target?.Tagihan ?? iuranTarget?.Tagihan;
+            _isUpdatingBillSelection = false;
             if (target != null)
                 TagihanItems.ScrollIntoView(target);
+            else if (iuranTarget != null)
+                IuranItems.ScrollIntoView(iuranTarget);
+            DetailTitle.Text = _selectedTagihan == null
+                ? "Status pembayaran"
+                : GetBillDetailTitle(_selectedTagihan);
             ApplyFilter();
+            EmptyIuranText.Visibility = iuranItems.Any() ? Visibility.Collapsed : Visibility.Visible;
             _mainWindow.MarkPageDataCurrent(this);
         }
 
         private void TagihanFilterComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (TagihanItems != null) Refresh();
+        }
+
+        private void WeeklyViewButton_Click(object sender, RoutedEventArgs e) => SetBillingView(showIuran: false);
+
+        private void IuranViewButton_Click(object sender, RoutedEventArgs e) => SetBillingView(showIuran: true);
+
+        private void SetBillingView(bool showIuran)
+        {
+            var viewChanged = _showIuran != showIuran;
+            _showIuran = showIuran;
+            UpdateBillingViewVisibility();
+            if (viewChanged)
+            {
+                AnimateBillingSelector(showIuran);
+                AnimateViewEntrance(showIuran ? IuranPanel : BillListPanel);
+            }
+
+            var currentWeek = JadwalTagihanMingguanService.MondayOf(DateTime.Today);
+            var weeklyTarget = showIuran
+                ? null
+                : TagihanItems.Items.Cast<object>().OfType<TagihanDisplayItem>()
+                    .FirstOrDefault(item => item.Tagihan.PeriodStart?.Date == currentWeek)
+                    ?? TagihanItems.Items.Cast<object>().OfType<TagihanDisplayItem>().FirstOrDefault();
+            var iuranTarget = showIuran
+                ? IuranItems.Items.Cast<object>().OfType<IuranDisplayItem>().FirstOrDefault()
+                : null;
+
+            _isUpdatingBillSelection = true;
+            TagihanItems.SelectedItem = weeklyTarget;
+            IuranItems.SelectedItem = iuranTarget;
+            _isUpdatingBillSelection = false;
+            _selectedTagihan = weeklyTarget?.Tagihan ?? iuranTarget?.Tagihan;
+
+            if (weeklyTarget != null)
+                TagihanItems.ScrollIntoView(weeklyTarget);
+            else if (iuranTarget != null)
+                IuranItems.ScrollIntoView(iuranTarget);
+
+            if (_selectedTagihan == null)
+            {
+                DetailTitle.Text = "Status pembayaran";
+                ApplyFilter();
+            }
+            else
+            {
+                DetailTitle.Text = GetBillDetailTitle(_selectedTagihan);
+                ApplyFilter();
+            }
+        }
+
+        private void UpdateBillingViewVisibility()
+        {
+            if (WeeklyViewButton == null || IuranViewButton == null)
+                return;
+
+            WeeklyViewButton.IsChecked = !_showIuran;
+            IuranViewButton.IsChecked = _showIuran;
+            MetricGrid.Visibility = _showIuran ? Visibility.Collapsed : Visibility.Visible;
+            BillListPanel.Visibility = _showIuran ? Visibility.Collapsed : Visibility.Visible;
+            IuranPanel.Visibility = _showIuran ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void BillingViewTrack_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (BillingViewIndicator.RenderTransform is TranslateTransform translate)
+                translate.X = _showIuran ? BillingViewTrack.ActualWidth / 2 : 0;
+        }
+
+        private void AnimateBillingSelector(bool showIuran)
+        {
+            if (BillingViewTrack.ActualWidth <= 0 ||
+                BillingViewIndicator.RenderTransform is not TranslateTransform translate)
+                return;
+
+            var target = showIuran ? BillingViewTrack.ActualWidth / 2 : 0;
+            translate.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(translate.X, target, TimeSpan.FromMilliseconds(190))
+                {
+                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut }
+                });
+        }
+
+        private static void AnimateViewEntrance(FrameworkElement panel)
+        {
+            if (panel == null)
+                return;
+
+            panel.BeginAnimation(OpacityProperty, null);
+            panel.Opacity = 1;
+            if (panel.RenderTransform is not TranslateTransform translate)
+                return;
+
+            translate.BeginAnimation(TranslateTransform.YProperty, null);
+            translate.Y = 0;
+
+            var easing = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170))
+            {
+                EasingFunction = easing,
+                FillBehavior = FillBehavior.Stop
+            });
+            translate.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(6, 0, TimeSpan.FromMilliseconds(170))
+                {
+                    EasingFunction = easing,
+                    FillBehavior = FillBehavior.Stop
+                });
         }
 
         private void MonthFilterComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -332,32 +527,166 @@ namespace ClassFinance.Views
 
         private void TagihanItems_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (TagihanItems.SelectedItem is TagihanDisplayItem displayItem)
-            {
-                _selectedTagihan = displayItem.Tagihan;
-                DetailTitle.Text = $"Pembayaran · {GetPeriodTitle(_selectedTagihan)}";
-                ApplyFilter();
-            }
-            else
-            {
-                _selectedTagihan = null;
-                DetailTitle.Text = "Status pembayaran";
-                ApplyFilter();
-            }
+            if (_isUpdatingBillSelection || TagihanItems.SelectedItem is not TagihanDisplayItem displayItem)
+                return;
+
+            _isUpdatingBillSelection = true;
+            IuranItems.SelectedItem = null;
+            _isUpdatingBillSelection = false;
+            SelectBill(displayItem.Tagihan);
+        }
+
+        private void IuranItems_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingBillSelection || IuranItems.SelectedItem is not IuranDisplayItem displayItem)
+                return;
+
+            _isUpdatingBillSelection = true;
+            TagihanItems.SelectedItem = null;
+            _isUpdatingBillSelection = false;
+            SelectBill(displayItem.Tagihan);
+        }
+
+        private void SelectBill(Tagihan bill)
+        {
+            _selectedTagihan = bill;
+            _detailPageIndex = 0;
+            DetailTitle.Text = GetBillDetailTitle(bill);
+            ApplyFilter();
         }
 
         private void StatusFilterComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            // The initial IsSelected item can raise this event while InitializeComponent
-            // is still building the rest of the page, before DetailItems exists.
             if (DetailItems == null) return;
+            _detailPageIndex = 0;
             ApplyFilter();
         }
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (DetailItems == null) return;
+            _detailPageIndex = 0;
             ApplyFilter();
+        }
+
+        private void DetailPreviousPageButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_detailPageIndex <= 0)
+                return;
+
+            _detailPageIndex--;
+            ApplyFilter();
+        }
+
+        private void DetailNextPageButton_Click(object sender, RoutedEventArgs e)
+        {
+            _detailPageIndex++;
+            ApplyFilter();
+        }
+
+        private void DetailPageNumberButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button button || button.Tag is not int pageIndex || pageIndex < 0)
+                return;
+
+            _detailPageIndex = pageIndex;
+            ApplyFilter();
+        }
+
+        private void ExportButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var store = DataStore.Instance;
+                var studentsById = store.Users.OfType<Siswa>().ToDictionary(student => student.Id);
+                var sheets = new List<ExcelExportSheet>();
+                string suggestedFileName;
+
+                if (_showIuran)
+                {
+                    suggestedFileName = "KasMate_Iuran.xlsx";
+                    var iuranRows = IuranItems.Items.Cast<object>().OfType<IuranDisplayItem>()
+                        .Select(item =>
+                        {
+                            var entries = store.TagihanSiswaList.Where(entry => entry.TagihanId == item.Tagihan.Id).ToList();
+                            var collected = entries.Sum(entry => PaymentAccounting.CashReceivedForBillEntry(entry, store.TransaksiList));
+                            var outstanding = entries.Where(entry => entry.Status != StatusTagihan.Proses)
+                                .Sum(entry => Math.Max(0, entry.AmountDue));
+                            var paidCount = entries.Count(entry => entry.Status == StatusTagihan.Lunas);
+                            return ExcelExportService.Row(item.Tagihan.Name, item.Tagihan.CreatedDate,
+                                item.Tagihan.Amount, paidCount, entries.Count, collected, outstanding,
+                                item.IsFullyPaid ? "Lunas" : "Belum lunas");
+                        })
+                        .ToList();
+                    sheets.Add(new ExcelExportSheet("Iuran Khusus",
+                        new[] { "Nama iuran", "Tanggal dibuat", "Nominal per siswa", "Siswa lunas", "Jumlah siswa", "Total terkumpul", "Sisa tagihan", "Status" }, iuranRows));
+                }
+                else
+                {
+                    suggestedFileName = "KasMate_Tagihan_Mingguan.xlsx";
+                    var weeklyRows = TagihanItems.Items.Cast<object>().OfType<TagihanDisplayItem>()
+                        .Select(item =>
+                        {
+                            var entries = store.TagihanSiswaList.Where(entry => entry.TagihanId == item.Tagihan.Id).ToList();
+                            var collected = entries.Sum(entry => PaymentAccounting.CashReceivedForBillEntry(entry, store.TransaksiList));
+                            var outstanding = entries.Where(entry => entry.Status != StatusTagihan.Proses)
+                                .Sum(entry => Math.Max(0, entry.AmountDue));
+                            var paidCount = entries.Count(entry => entry.Status == StatusTagihan.Lunas);
+                            return ExcelExportService.Row(item.PeriodTitle, item.PeriodRange, item.Tagihan.Name,
+                                item.Tagihan.Amount, paidCount, entries.Count, collected, outstanding,
+                                item.IsFullyPaid ? "Lunas" : "Belum lunas");
+                        })
+                        .ToList();
+                    sheets.Add(new ExcelExportSheet("Jadwal Mingguan",
+                        new[] { "Minggu", "Periode", "Nama tagihan", "Nominal per siswa", "Siswa lunas", "Jumlah siswa", "Total terkumpul", "Sisa tagihan", "Status" }, weeklyRows));
+                }
+
+                var billsForExport = _showIuran
+                    ? IuranItems.Items.Cast<object>().OfType<IuranDisplayItem>().Select(item => item.Tagihan).ToList()
+                    : TagihanItems.Items.Cast<object>().OfType<TagihanDisplayItem>().Select(item => item.Tagihan).ToList();
+                var studentPaymentRows = billsForExport
+                    .SelectMany(bill => store.TagihanSiswaList
+                        .Where(entry => entry.TagihanId == bill.Id)
+                        .OrderBy(entry => studentsById.TryGetValue(entry.SiswaId, out var student) ? student.Name : "")
+                        .Select(entry =>
+                        {
+                            studentsById.TryGetValue(entry.SiswaId, out var student);
+                            var lastPayment = store.TransaksiList
+                                .Where(transaction => transaction.TagihanSiswaId == entry.Id &&
+                                    transaction.Type == JenisTransaksi.Masuk &&
+                                    !transaction.IsRefund && !transaction.IsPendingRefund)
+                                .OrderByDescending(transaction => transaction.Date)
+                                .ThenByDescending(transaction => transaction.Id)
+                                .FirstOrDefault();
+                            return ExcelExportService.Row(
+                                bill.Name,
+                                bill.IsWeeklyOccurrence ? "Tagihan mingguan" : "Iuran khusus",
+                                bill.IsWeeklyOccurrence && bill.PeriodStart.HasValue && bill.PeriodEnd.HasValue
+                                    ? FormatWeekRange(bill.PeriodStart.Value, bill.PeriodEnd.Value)
+                                    : bill.CreatedDate.ToString("dd MMM yyyy", IdId),
+                                student?.Name ?? "?",
+                                student?.Nis ?? "",
+                                GetStatusExportLabel(entry.Status),
+                                entry.JumlahDibayar,
+                                entry.AmountDue,
+                                lastPayment?.Date.ToString("dd MMM yyyy", IdId) ?? "Belum ada pembayaran",
+                                lastPayment?.Metode.ToDisplayLabel() ?? "");
+                        }))
+                    .ToList();
+                sheets.Add(new ExcelExportSheet("Siswa per Tagihan",
+                    new[] { "Tagihan", "Jenis", "Periode", "Nama siswa", "NIS", "Status pembayaran", "Total dibayar", "Sisa", "Terakhir bayar", "Metode" },
+                    studentPaymentRows));
+
+                var savedPath = ExcelExportService.SaveWorkbook(_mainWindow, suggestedFileName, sheets);
+                if (savedPath != null)
+                    AppMessageBox.Show(_mainWindow, $"Data tagihan berhasil diekspor ke:\n{savedPath}", "Ekspor Excel berhasil",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception exception)
+            {
+                AppMessageBox.Show(_mainWindow, exception.Message, "Ekspor Excel gagal",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void ApplyFilter()
@@ -365,6 +694,8 @@ namespace ClassFinance.Views
             if (_selectedTagihan == null)
             {
                 DetailItems.ItemsSource = null;
+                DetailPagination.Visibility = Visibility.Collapsed;
+                DetailPaginationPages.ItemsSource = null;
                 PaymentTableScrollViewer.Visibility = Visibility.Collapsed;
                 DetailScrollViewer.Visibility = Visibility.Collapsed;
                 NoSelectedTagihanText.Visibility = Visibility.Visible;
@@ -374,16 +705,26 @@ namespace ClassFinance.Views
                 return;
             }
 
-            SelectedWeekText.Text = FormatWeekRange(_selectedTagihan.PeriodStart.Value, _selectedTagihan.PeriodEnd.Value);
-            ReminderButton.Visibility = _currentUser is Siswa ? Visibility.Collapsed : Visibility.Visible;
-
             var store = DataStore.Instance;
+            SelectedWeekText.Text = _selectedTagihan.IsWeeklyOccurrence
+                ? FormatWeekRange(_selectedTagihan.PeriodStart.Value, _selectedTagihan.PeriodEnd.Value)
+                : $"Dibuat {_selectedTagihan.CreatedDate.ToString("dd MMM yyyy", IdId)}";
+            var hasOutstandingPayments = store.TagihanSiswaList.Any(entry =>
+                entry.TagihanId == _selectedTagihan.Id && entry.AmountDue > 0 &&
+                entry.Status != StatusTagihan.Proses && entry.Status != StatusTagihan.Lunas);
+            ReminderButton.Visibility = _currentUser is not Siswa && hasOutstandingPayments
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
             var students = store.Users.OfType<Siswa>().ToDictionary(student => student.Id);
+            var savingsDescriptions = PaymentAccounting.BuildSavingsDescriptionOverrides(store.TransaksiList);
             var transactionsByEntry = store.TransaksiList
                 .Where(transaction => transaction.TagihanSiswaId.HasValue)
                 .GroupBy(transaction => transaction.TagihanSiswaId.Value)
                 .ToDictionary(group => group.Key,
-                    group => group.OrderByDescending(transaction => transaction.Date).ToList());
+                    group => group.OrderByDescending(transaction => transaction.Date)
+                        .ThenByDescending(transaction => transaction.Id)
+                        .ToList());
             var billAmount = _selectedTagihan.Amount;
             bool canManage = _currentUser is Bendahara;
             var query = store.TagihanSiswaList
@@ -414,6 +755,7 @@ namespace ClassFinance.Views
                         .Select(t => new TagihanTransactionDisplay
                         {
                             Transaction = t,
+                            DescriptionOverride = savingsDescriptions.TryGetValue(t.Id, out var description) ? description : null,
                             CanEdit = canEditPayment && t.Type == JenisTransaksi.Masuk && !t.IsRefund,
                             CanDelete = canManage && (t.Type != JenisTransaksi.Masuk ||
                                 !hasRefund && totalPaid <= billAmount)
@@ -443,7 +785,29 @@ namespace ClassFinance.Views
             }
 
             var details = query.ToList();
-            DetailItems.ItemsSource = details;
+            int pageCount = Math.Max(1, (int)Math.Ceiling(details.Count / (double)StudentsPerDetailPage));
+            _detailPageIndex = Math.Clamp(_detailPageIndex, 0, pageCount - 1);
+            DetailItems.ItemsSource = details
+                .Skip(_detailPageIndex * StudentsPerDetailPage)
+                .Take(StudentsPerDetailPage)
+                .ToList();
+
+            DetailPagination.Visibility = details.Count > StudentsPerDetailPage
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            DetailPreviousPageButton.IsEnabled = _detailPageIndex > 0;
+            DetailNextPageButton.IsEnabled = _detailPageIndex < pageCount - 1;
+            int visiblePageCount = Math.Min(5, pageCount);
+            int firstVisiblePage = Math.Max(0,
+                Math.Min(_detailPageIndex - visiblePageCount / 2, pageCount - visiblePageCount));
+            DetailPaginationPages.ItemsSource = Enumerable.Range(firstVisiblePage, visiblePageCount)
+                .Select(pageIndex => new TagihanDetailPageNumber
+                {
+                    PageIndex = pageIndex,
+                    IsCurrent = pageIndex == _detailPageIndex
+                })
+                .ToList();
+
             if (details.Any())
             {
                 PaymentTableScrollViewer.Visibility = Visibility.Visible;
@@ -473,6 +837,14 @@ namespace ClassFinance.Views
             _mainWindow.ShowModal(dialog);
         }
 
+        private void TambahIuranButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentUser is not Bendahara bendahara)
+                return;
+
+            _mainWindow.ShowModal(new BuatIuranKhususDialog(bendahara, _kelasId, _mainWindow, Refresh));
+        }
+
         private async void KirimPengingat_Click(object sender, RoutedEventArgs e)
         {
             await SendReminderForBillAsync(_selectedTagihan);
@@ -481,6 +853,12 @@ namespace ClassFinance.Views
         private async void WeekCardReminder_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button button && button.Tag is TagihanDisplayItem displayItem)
+                await SendReminderForBillAsync(displayItem.Tagihan);
+        }
+
+        private async void IuranReminder_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.Tag is IuranDisplayItem displayItem)
                 await SendReminderForBillAsync(displayItem.Tagihan);
         }
 
@@ -499,10 +877,15 @@ namespace ClassFinance.Views
                 return;
             }
 
-            var total = dueEntries.Sum(x => x.AmountDue);
-            var period = $"{GetPeriodTitle(tagihan)} ({FormatWeekRange(tagihan.PeriodStart.Value, tagihan.PeriodEnd.Value)})";
+            var total = dueEntries
+                .Select(entry => entry.SiswaId)
+                .Distinct()
+                .Sum(studentId => Notifikasi.HitungTotalSisaTagihanSiswa(studentId, tagihan.KelasId));
+            var period = tagihan.IsWeeklyOccurrence
+                ? $"{GetPeriodTitle(tagihan)} ({FormatWeekRange(tagihan.PeriodStart.Value, tagihan.PeriodEnd.Value)})"
+                : $"iuran '{tagihan.Name}'";
             if (AppMessageBox.Show(_mainWindow,
-                    $"Kirim pengingat kepada {dueEntries.Count} siswa untuk {period}?\n\nTotal sisa yang perlu dibayar: Rp {total.ToString("N0", IdId)}.",
+                    $"Kirim pengingat kepada {dueEntries.Count} siswa untuk {period}?\n\nTotal tunggakan seluruh tagihan mereka: Rp {total.ToString("N0", IdId)}.",
                     "Kirim pengingat", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
@@ -510,8 +893,8 @@ namespace ClassFinance.Views
             {
                 var result = await Notifikasi.KirimPengingatTagihanAsync(tagihan.Id);
                 var summary = result.JumlahTerkirim > 0
-                    ? $"Pengingat dibuat untuk {result.JumlahTerkirim} siswa. {result.SudahDiingatkanHariIni} siswa lain sudah diingatkan hari ini. Total sisa tagihan Rp {result.TotalSisa.ToString("N0", IdId)}."
-                    : $"Pengingat untuk siswa yang masih memiliki tagihan sudah dikirim hari ini ({result.SudahDiingatkanHariIni} siswa).";
+                    ? $"Pengingat terkirim kepada {result.JumlahTerkirim} siswa. Total tunggakan seluruh tagihan mereka Rp {result.TotalSisa.ToString("N0", IdId)}."
+                    : "Tidak ada pengingat yang perlu dikirim karena semua siswa sudah lunas.";
                 AppMessageBox.Show(_mainWindow, summary, "Pengingat tagihan", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception exception)
@@ -520,8 +903,20 @@ namespace ClassFinance.Views
             }
         }
 
+        private static string GetStatusExportLabel(StatusTagihan status) => status switch
+        {
+            StatusTagihan.Lunas => "Lunas",
+            StatusTagihan.Sebagian => "Sebagian",
+            StatusTagihan.Proses => "Proses",
+            _ => "Belum bayar"
+        };
+
         private static string GetPeriodTitle(Tagihan tagihan) =>
             $"Minggu ke-{JadwalTagihanMingguanService.GetWeekNumber(tagihan)}";
+
+        private static string GetBillDetailTitle(Tagihan tagihan) => tagihan.IsWeeklyOccurrence
+            ? $"Pembayaran · {GetPeriodTitle(tagihan)}"
+            : $"Pembayaran · {tagihan.Name}";
 
         private static string FormatWeekRange(DateTime start, DateTime end)
         {
